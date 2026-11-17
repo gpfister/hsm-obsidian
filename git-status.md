@@ -31,7 +31,7 @@ This document tracks real-time Git branch topologies, commit records, working di
 | **CLI** | [hsm-cli](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | `main` | Up to date with `origin/main` | `4be49c7` (*feat(cli): introduce checksummed Shamir custodian share format with fail-fast CRC32 validation (#3)*) | **Clean** | **Production Ready** |
 | **PKCS#11 Provider** | [hsm-pkcs11](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-pkcs11) | `main` | Up to date with `origin/main` | `d25adea` (*docs(p11): align protocol ID reference with ADR-0013 in README*) | **Clean** | **Production Ready** |
 | **Air-Gapped OS** | [hsm-yocto-offgrid-rpi](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) | `main` | Ahead of `origin/main` (2 commits) | `ced9483` (*docs(bundle): document kas-bundle config, make bundle workflow, and ADR-0035 in README*) | **Clean** | **Phase 6 Post-Merge Complete** |
-| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` | Ahead of `origin/main` (1 commit) | `7e03f8a` (*docs(yocto): document declarative kas bundle target, ADR-0035, and update guide*) | **Clean** | **Phase 6 Post-Merge Complete** |
+| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` | Ahead of `origin/main` (2 commits) | `fd67790` (*docs(release): post-merge changelog and git status for kas bundle fix*) | **Clean** | **Phase 6 Post-Merge Complete** |
 
 ---
 
