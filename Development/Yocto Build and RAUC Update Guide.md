@@ -91,9 +91,10 @@ make shell
 ### 2.3 Kas Configuration Hierarchy
 
 Kas configurations are organized hierarchically:
-- [`kas-project.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/rpi-z2w-yocto-hsm/kas-project.yml): Declares upstream Blacksail 6.1 repositories (`openembedded-core`, `bitbake`, `meta-yocto`, `meta-raspberrypi`, `meta-openembedded`, `meta-rauc`), machine defaults (`raspberrypi0-2w-64`), and base distro configurations with PAM enabled.
-- [`kas-dev.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/rpi-z2w-yocto-hsm/kas-dev.yml): Inherits `kas-project.yml`, builds target `hsm-image-dev`, sets `HSM_DEV_MODE=1`, enables `allow-root-login post-install-logging`, root password `root`, sudo escalation for user `hsmutil`, and RAM-only logging (`Storage=volatile`).
-- [`kas-prod.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/rpi-z2w-yocto-hsm/kas-prod.yml): Inherits `kas-project.yml`, builds target `hsm-image-prod`, sets `HSM_DEV_MODE=0`, enforces quiet kernel, locks root account (`usermod -L root`), and enables silent journald (`Storage=none`).
+- [`kas-project.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/kas-project.yml): Declares upstream Blacksail 6.1 repositories (`openembedded-core`, `bitbake`, `meta-yocto`, `meta-raspberrypi`, `meta-openembedded`, `meta-rauc`), machine defaults (`raspberrypi0-2w-64`), and base distro configurations with PAM enabled.
+- [`kas-dev.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/kas-dev.yml): Inherits `kas-project.yml`, builds target `hsm-image-dev`, sets `HSM_DEV_MODE=1`, enables `allow-root-login post-install-logging`, root password `root`, sudo escalation for user `hsmutil`, and RAM-only logging (`Storage=volatile`).
+- [`kas-prod.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/kas-prod.yml): Inherits `kas-project.yml`, builds target `hsm-image-prod`, sets `HSM_DEV_MODE=0`, enforces quiet kernel, locks root account (`usermod -L root`), and enables silent journald (`Storage=none`).
+- [`kas-bundle.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/kas-bundle.yml): Inherits `kas-prod.yml`, builds target `update-bundle` (see [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035]]), encapsulating `hsm-image-prod` and generating cryptographically signed `.raucb` update bundles.
 
 ### 2.4 Verified Build Execution & Benchmark
 
@@ -317,10 +318,13 @@ Run the bundle generator:
 make yocto-bundle
 
 # Or from sub-repo:
-cd rpi-z2w-yocto-hsm
+cd hsm-yocto-offgrid-rpi
 make bundle
 ```
 The resulting `.raucb` bundle encapsulates the new kernel, device tree, and rootfs image, cryptographically signed with CMS/PKCS#7.
+
+> [!NOTE]
+> As established in [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035]], the bundle build executes `kas build kas-bundle.yml`, targeting `update-bundle` explicitly while reusing cached `hsm-image-prod` artifacts from `build/sstate-cache/`. The runner script enforces strict failure handling (`set -euo pipefail`) and verifies that `*.raucb` exists in `build/deploy/images/${MACHINE}/` upon completion.
 
 ### 6.3 Offline Automated USB Installation
 1. **Copy Bundle to USB Storage**:
@@ -399,4 +403,8 @@ date -u
 - **ADR-0010: Boot Console Multiplexing**: [[Architecture/Decisions/ADR-0010 - Kernel Boot Console Multiplexing and Command Line Specialization|ADR-0010]]
 - **ADR-0011: Silent U-Boot Hardening**: [[Architecture/Decisions/ADR-0011 - Silent Non-Interactive U-Boot Bootloader Hardening|ADR-0011]]
 - **ADR-0012: PAM Password Policy**: [[Architecture/Decisions/ADR-0012 - PAM pwquality Password Complexity and Expiration Policy|ADR-0012]]
+- **ADR-0035: Declarative Kas Bundle Target & Verification**: [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035]]
+- **Feature: Declarative Kas Bundle Target**: [[features/yocto-bundle-task-target|Feature: Declarative Kas Bundle Target]]
+- **Specification: Fix BitBake do_update-bundle Task Failure**: [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Specification: Fix BitBake do_update-bundle Task Failure]]
+- **Implementation Plan: Fix BitBake do_update-bundle Task Failure**: [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Plan: Fix BitBake do_update-bundle Task Failure]]
 - **Root Orchestration**: [`Makefile`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/Makefile)

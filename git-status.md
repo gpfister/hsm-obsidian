@@ -7,15 +7,12 @@ tags:
   - branches
 created: 2026-10-31
 updated: 2026-11-17
-lifecycle_phase: Phase 6 Post-Merge Complete — Shamir Custodian Share Format with CRC32 Checksum
-feature: "[[features/shamir-share-format-crc32|Shamir Custodian Share Format with CRC32 Checksum]]"
-plan: "[[Plan/Shamir Key Format with Embedded Index and CRC32 Checksum Implementation Plan|Implementation Plan: Shamir Key Format with Embedded Index and CRC32 Checksum]]"
+lifecycle_phase: Phase 6 Post-Merge Complete — Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification
+feature: "[[features/yocto-bundle-task-target|Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]]"
+plan: "[[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]"
 adrs:
-  - "[[Architecture/Decisions/ADR-0034 - Shamir Key Format with Embedded Index and CRC32 Checksum|ADR-0034: Shamir Key Format with Embedded Index and CRC32 Checksum]]"
-  - "[[Architecture/Decisions/ADR-0016 - Dual-Mode Authentication Architecture (PIN and Shamir Secret Sharing)|ADR-0016: Dual-Mode Authentication Architecture (PIN and Shamir Secret Sharing)]]"
-  - "[[Architecture/Decisions/ADR-0017 - Host CLI Rebranding to gphsm and PKCS11 Refactoring to libgphsm|ADR-0017: Host CLI Rebranding to gphsm and PKCS#11 Refactoring to libgphsm]]"
-  - "[[Architecture/Decisions/ADR-0019 - HSM Device Initialization and Dual-Mode Protocol Compatibility|ADR-0019: HSM Device Initialization and Dual-Mode Protocol Compatibility]]"
-specification: "[[Specification/Shamir Key Format with Embedded Index and CRC32 Checksum|Technical Specification: Shamir Key Format with Embedded Index and CRC32 Checksum]]"
+  - "[[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]]"
+specification: "[[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]"
 changelog: "[[Changelog|Workspace Release Changelog]]"
 ---
 
@@ -31,14 +28,58 @@ This document tracks real-time Git branch topologies, commit records, working di
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Workspace Root** | [nrf52840-hsm](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm) | `main` | Up to date with `origin/main` | `966b004` (*docs(workspace): document targeted authentication persistence and filesystem labeling*) | **Clean** | **Production Ready** |
 | **Firmware** | [hsm-ncs-firmware](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-ncs-firmware) | `main` | Up to date with `origin/main` | `7f516bd` (*docs(firmware): document dual-mode authentication in README*) | **Clean** | **Production Ready** |
-| **CLI** | [hsm-cli](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | `main` | Up to date with `origin/main` | `4be49c7` (*feat(cli): introduce checksummed Shamir custodian share format with fail-fast CRC32 validation (#3)*) | **Clean** | **Phase 6 Post-Merge Complete** |
+| **CLI** | [hsm-cli](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | `main` | Up to date with `origin/main` | `4be49c7` (*feat(cli): introduce checksummed Shamir custodian share format with fail-fast CRC32 validation (#3)*) | **Clean** | **Production Ready** |
 | **PKCS#11 Provider** | [hsm-pkcs11](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-pkcs11) | `main` | Up to date with `origin/main` | `d25adea` (*docs(p11): align protocol ID reference with ADR-0013 in README*) | **Clean** | **Production Ready** |
-| **Air-Gapped OS** | [hsm-yocto-offgrid-rpi](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) | `main` | Up to date with `origin/main` | `51fa045` (*docs: add ADR-0032, ADR-0033, and auth persistence links to README*) | **Clean** | **Phase 6 Post-Merge Complete** |
-| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` | Up to date with `origin/main` | `af80e4c` (*docs(release): post-merge changelog, git status, and feature records for checksummed Shamir shares*) | **Clean** | **Phase 6 Post-Merge Complete** |
+| **Air-Gapped OS** | [hsm-yocto-offgrid-rpi](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) | `main` | Ahead of `origin/main` (2 commits) | `ced9483` (*docs(bundle): document kas-bundle config, make bundle workflow, and ADR-0035 in README*) | **Clean** | **Phase 6 Post-Merge Complete** |
+| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` | Ahead of `origin/main` (2 commits) | `fd67790` (*docs(release): post-merge changelog and git status for kas bundle fix*) | **Clean** | **Phase 6 Post-Merge Complete** |
 
 ---
 
-## 1.0 Merged Milestone: Shamir Custodian Share Format with CRC32 Checksum (Phase 6 Post-Merge Complete)
+## 1.0 Merged Milestone: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification (Phase 6 Post-Merge Complete)
+
+> [!NOTE]
+> **Post-Merge Milestone**: Introduction of declarative Kas bundle target configuration (`kas-bundle.yml`), BitBake task target alignment (`update-bundle`), strict error propagation, dynamic machine forwarding, and post-build `.raucb` verification in the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and knowledge vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian)) successfully merged into `main`. Permanently resolves BitBake task failure `Task do_update-bundle does not exist` on `hsm-image-prod`, eliminates error-swallowing fallback logic, and ensures reliable generation of cryptographically signed RAUC A/B system update bundles.
+>
+> - **Lifecycle Phase**: Phase 6 Post-Merge Complete (Merged into `main`).
+> - **Base Branch**: `main`
+> - **Merged Pull Requests & Commits**:
+>   - **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Merged `fix/yocto-bundle-task-target` into `main`
+>     - Commit: [`ced9483`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`ced9483ce287c88b4b4443680bdae8e90dd21cee`) — *docs(bundle): document kas-bundle config, make bundle workflow, and ADR-0035 in README*
+>     - Commit: [`a3a6ebc`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`a3a6ebc09e1281eb4fce9601871a29b02c885e6b`) — *fix(bundle): define kas-bundle config and refactor update-bundle packaging*
+>   - **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**: Branch `main`
+>     - Commit: [`7e03f8a`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) (`7e03f8aa4a6f91745b782a03912d7be3994676e4`) — *docs(yocto): document declarative kas bundle target, ADR-0035, and update guide*
+> - **Branch Cleanup**: Feature branch `fix/yocto-bundle-task-target` cleanly merged into `main`, temporary branches pruned, and working trees verified clean on `main`.
+> - **Architecture Decision Records**:
+>   - [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]]
+> - **Technical Specification & Plan**:
+>   - [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Technical Specification]]
+>   - [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan]]
+>   - [[features/yocto-bundle-task-target|Feature Specification]]
+> - **Release Changelog**: [[Changelog|Workspace Release Changelog]]
+>
+> ### Deliverable Components & Post-Merge Verifications
+> 1. **Declarative Kas Bundle Manifest (`kas-bundle.yml`)**:
+>    - Defined dedicated Kas configuration inheriting `kas-prod.yml` and targeting `update-bundle` recipe directly (`target: update-bundle`).
+>    - Permanently eliminated invalid BitBake invocation `bitbake hsm-image-prod -c do_update-bundle`.
+> 2. **Refactored RAUC Bundle Packaging (`scripts/create-rauc-bundle.sh`)**:
+>    - Configured script to execute Kas with `kas-bundle.yml`.
+>    - Added dynamic `MACHINE` environment variable pass-through (`--update "machine: ${MACHINE:-raspberrypi0-2w-64}"`).
+>    - Removed silent host-level fallback (`if ! command -v kas ...; then bitbake ...`) that masked container build errors.
+>    - Added post-build artifact verification checking for output `.raucb` bundle file in `build/deploy/images/${MACHINE}/` and exiting with error code 1 if missing.
+> 3. **Root & Sub-Repository Makefile Alignment**:
+>    - Forwarded `MACHINE=$(MACHINE)` from root and sub-repository Makefiles down to `create-rauc-bundle.sh`.
+>    - Standardized `make yocto-bundle` and `make bundle` targets across machines.
+> 4. **Strict Error Propagation**:
+>    - Enforced `set -euo pipefail` throughout bundle generation scripts, ensuring non-zero exit codes on any BitBake or container failures.
+> 5. **Architecture & Documentation Formalization**:
+>    - Formalized [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]].
+>    - Authored [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Technical Specification]] and [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan]].
+>    - Authored [[features/yocto-bundle-task-target|Feature Specification: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]].
+>    - Updated [[Development/Yocto Build and RAUC Update Guide|Yocto Build and RAUC Update Guide]], `hsm-yocto-offgrid-rpi/README.md`, and Vault Index (`00 - Index.md`).
+>
+> ---
+>
+> ## 1.1 Merged Milestone: Shamir Custodian Share Format with CRC32 Checksum (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Self-contained 75-character formatted custodian shares (`<index>-<64_hex_share>-<8_hex_crc32>`), fail-fast offline CRC-32 validation, and streamlined single masked prompt authentication ceremony across the host CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli)) and documentation vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian)) successfully merged into `main`. Protects hardware non-volatile retry counters against accidental lockout from transcription typos, prevents index disassociation on physical media, and maintains 100% wire-protocol invariance with nRF52840 firmware (`AT+SHARE`).
@@ -81,7 +122,7 @@ This document tracks real-time Git branch topologies, commit records, working di
 >
 > ---
 >
-> ## 1.1 Merged Milestone: Persistent Authentication & User Account State Across Reboots (Phase 6 Post-Merge Complete)
+> ## 1.2 Merged Milestone: Persistent Authentication & User Account State Across Reboots (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Targeted authentication state persistence, real-time atomic credential synchronization, label-based filesystem mounting, and persistent user home directory preservation for the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace root orchestrator ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm)) successfully merged into `main`. Retains an immutable root filesystem (`read-only-rootfs`) with an ephemeral RAM tmpfs overlay over `/etc` (`/run/overlay/etc-upper`) to prevent configuration drift and guarantee clean RAUC A/B operating system updates, while securely persisting operator credentials (`/etc/shadow`, `/etc/passwd`, `/etc/group`, `/etc/gshadow`) to `/data/etc` (mode `0700`, owner `root:root`). Automatically seeds `/data/etc` on first boot, restores valid credentials on subsequent boots with corruption fallback to prevent lockout, synchronizes changes in real time via systemd path unit (`hsm-persist-auth.path`) and oneshot service (`hsm-persist-auth.service`) with atomic POSIX staging and `sync` flush, guarantees shutdown persistence via `ExecStop` flush hook, standardizes filesystem mounts on volume labels (`LABEL=data`, `LABEL=homefs`), and preserves operator home dotfiles (`.bashrc`, `.keymap`, `.wizard_completed`) across reboots.
@@ -125,7 +166,7 @@ This document tracks real-time Git branch topologies, commit records, working di
 >
 > ---
 >
-> ## 1.1 Merged Milestone: Kernel Complete Network Stripping, Clean Sub-Repo Architecture, Environment Conditioning, and gphsm Workflow (Phase 6 Post-Merge Complete)
+> ## 1.3 Merged Milestone: Kernel Complete Network Stripping, Clean Sub-Repo Architecture, Environment Conditioning, and gphsm Workflow (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Advanced security hardening, sub-repository layout encapsulation, anti-forensic session protection, and tooling alignment for the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace root orchestrator ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm)) successfully merged into `main`. Completely compiles out IPv4/IPv6 stacks (`# CONFIG_INET is not set`, `# CONFIG_IPV6 is not set`) and Netfilter packet filtering (`# CONFIG_NETFILTER is not set`, `# CONFIG_NF_TABLES is not set`) while strictly preserving `CONFIG_NET=y` and `CONFIG_UNIX=y` for local socket IPC (`systemd`, `udev`), purges user-space `nftables`, deactivates production shell history (`HISTFILE=/dev/null`, `HISTSIZE=0`, `set +o history`), conditions hostnames (`piKMS` prod vs `piKMS-dev` dev), encapsulates all Kas layer checkouts and caches inside `build/` (`build/repos`, `build/downloads`, `build/sstate-cache`), and packages `/usr/local/bin/gphsm` with the legacy `hsmutil` symlink permanently eliminated.
@@ -168,7 +209,7 @@ This document tracks real-time Git branch topologies, commit records, working di
 >
 > ---
 >
-> ## 1.2 Merged Milestone: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, piKMS Hostname Standardization, and gphsm CLI Alignment (Phase 6 Post-Merge Complete)
+> ## 1.4 Merged Milestone: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, piKMS Hostname Standardization, and gphsm CLI Alignment (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Hardening, stealth console optimization, and CLI tooling alignment for the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace root orchestrator ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm)) successfully merged into `main`. Enforces native Linux PAM first-login password expiration (`sp_lstchg=0`) with deduplicated setup wizard, completely deactivates U-Boot network drivers and commands (`no-net.cfg`), eliminates boot logos and suppresses HDMI console noise (`10-clean-console.conf`, `20-quiet-console.conf`), standardizes system identity to `piKMS`, and aligns application packaging to `/usr/local/bin/gphsm` with `/usr/local/bin/hsmutil` symlink.
@@ -219,7 +260,7 @@ This document tracks real-time Git branch topologies, commit records, working di
 >
 > ---
 >
-> ## 1.1 Merged Milestone: Yocto 6.1 (Blacksail) Upgrade, HW-084 (DS3231) RTC Integration, and Workspace Distclean Automation (Phase 6 Post-Merge Complete)
+> ## 1.5 Merged Milestone: Yocto 6.1 (Blacksail) Upgrade, HW-084 (DS3231) RTC Integration, and Workspace Distclean Automation (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Full modernization of the air-gapped embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace build orchestration successfully merged into `main`. Upgrades build manifests to Yocto Project 6.1 (`blacksail`) and BitBake 2.20, eliminates deprecated syntax (`*_OPTED_OUT`), enforces `${UNPACKDIR}` compliance, and integrates the battery-backed **HW-084 (Maxim DS3231SN)** hardware Real-Time Clock module over primary I2C-1 (Pins 1, 3, 5, 9) for high-precision air-gapped timekeeping. Establishes atomic `make distclean` and `make yocto-distclean` routines with container volume (`rpi_yocto_hsm_tmp`) purging.

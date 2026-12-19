@@ -15,6 +15,51 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 
 ---
 
+## [Merged] — 2026-11-17: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification (Merged into main)
+
+> [!NOTE]
+> **Post-Merge Milestone**: Introduction of declarative Kas bundle target configuration (`kas-bundle.yml`), BitBake task target alignment (`update-bundle`), strict error propagation, dynamic machine forwarding, and post-build `.raucb` verification in the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and knowledge vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian)) successfully merged into `main`. Permanently resolves BitBake task failure `Task do_update-bundle does not exist` on `hsm-image-prod`, eliminates error-swallowing fallback logic, and ensures reliable generation of cryptographically signed RAUC A/B system update bundles.
+>
+> **Lifecycle Phase**: Phase 6 Post-Merge Complete.
+>
+> **Merged Repositories & Commits**:
+> - **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Merged `fix/yocto-bundle-task-target` into `main`
+>   - Commit: [`ced9483`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`ced9483ce287c88b4b4443680bdae8e90dd21cee`) — *docs(bundle): document kas-bundle config, make bundle workflow, and ADR-0035 in README*
+>   - Commit: [`a3a6ebc`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`a3a6ebc09e1281eb4fce9601871a29b02c885e6b`) — *fix(bundle): define kas-bundle config and refactor update-bundle packaging*
+> - **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**: Branch `main`
+>   - Commit: [`7e03f8a`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) (`7e03f8aa4a6f91745b782a03912d7be3994676e4`) — *docs(yocto): document declarative kas bundle target, ADR-0035, and update guide*
+> - **Branch Cleanup**: Feature branch `fix/yocto-bundle-task-target` cleanly merged into `main`, temporary branches pruned, and working trees verified clean on `main`.
+>
+> **Deliverable Scope & Changes**:
+> 1. **Declarative Kas Bundle Manifest (`kas-bundle.yml`)**:
+>    - Defined dedicated Kas configuration inheriting `kas-prod.yml` and targeting `update-bundle` recipe directly (`target: update-bundle`).
+>    - Eliminated invalid task invocation `bitbake hsm-image-prod -c do_update-bundle` which triggered `ERROR: Task do_update-bundle does not exist`.
+> 2. **Refactored RAUC Bundle Packaging (`scripts/create-rauc-bundle.sh`)**:
+>    - Configured script to execute Kas with `kas-bundle.yml`.
+>    - Added dynamic `MACHINE` environment variable pass-through (`--update "machine: ${MACHINE:-raspberrypi0-2w-64}"`).
+>    - Removed silent host-level fallback (`if ! command -v kas ...; then bitbake ...`) that masked container build errors.
+>    - Added post-build artifact verification checking for output `.raucb` bundle file in `build/deploy/images/${MACHINE}/` and exiting with error code 1 if missing.
+> 3. **Root & Sub-Repository Makefile Alignment**:
+>    - Forwarded `MACHINE=$(MACHINE)` from root and sub-repository Makefiles down to `create-rauc-bundle.sh`.
+>    - Standardized `make yocto-bundle` and `make bundle` targets across machines.
+> 4. **Strict Error Propagation**:
+>    - Enforced `set -euo pipefail` throughout bundle generation scripts, ensuring non-zero exit codes on any BitBake or container failures.
+> 5. **Architecture & Documentation Formalization**:
+>    - Formalized [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]].
+>    - Authored [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Technical Specification]] and [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan]].
+>    - Authored [[features/yocto-bundle-task-target|Feature Specification: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]].
+>    - Updated [[Development/Yocto Build and RAUC Update Guide|Yocto Build and RAUC Update Guide]], `hsm-yocto-offgrid-rpi/README.md`, and Vault Index (`00 - Index.md`).
+>
+> **Associated Architecture & Decision Artifacts**:
+> - [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]]
+> - [[features/yocto-bundle-task-target|Feature Specification: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]]
+> - [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Technical Specification: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
+> - [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
+> - [[Development/Yocto Build and RAUC Update Guide|Operational Guide: Yocto Build and RAUC Update Guide]]
+> - [[Architecture/07 - Air-Gapped RPi HSM OS Architecture|07 - Air-Gapped RPi HSM OS Architecture]]
+
+---
+
 ## [Merged] — 2026-11-17: Shamir Key Format with Embedded Index and CRC32 Checksum (Merged into main)
 
 > [!NOTE]

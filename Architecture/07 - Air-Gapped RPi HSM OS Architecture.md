@@ -541,6 +541,12 @@ sequenceDiagram
     end
 ```
 
+### 7.1 Declarative Bundle Generation & Validation (`kas-bundle.yml`)
+To build signed RAUC bundles, the workspace employs a declarative Kas configuration ([`kas-bundle.yml`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/kas-bundle.yml)) per [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035]]:
+- **Target Specification**: Explicitly declares `target: update-bundle`, instructing BitBake to build `update-bundle.bb` via default task `build` rather than attempting an invalid task override on the rootfs image.
+- **Hardening Inheritance**: Includes `kas-prod.yml` to automatically inherit production hardening flags, read-only rootfs rules, and RAUC key variables (`RAUC_KEYRING_FILE`, `RAUC_KEY_FILE`, `RAUC_CERT_FILE`).
+- **Fail-Fast Shell Execution**: `scripts/create-rauc-bundle.sh` enforces `set -euo pipefail` and validates the emission of `.raucb` files in `build/deploy/images/${MACHINE}/`, failing immediately with non-zero exit codes upon any BitBake error.
+
 ---
 
 ## 8. Subsystem Integration & Cross-References
@@ -573,14 +579,18 @@ sequenceDiagram
 - **gphsm Packaging Lifecycle & Complete Deprecation of hsmutil Symlink**: [[Architecture/Decisions/ADR-0031 - gphsm Packaging Lifecycle and Complete Deprecation of hsmutil Symlink|ADR-0031: gphsm Packaging Lifecycle and Complete Deprecation of hsmutil Symlink]]
 - **Targeted Authentication State Persistence**: [[Architecture/Decisions/ADR-0032 - Targeted Authentication State Persistence to data-etc with Ephemeral etc OverlayFS|ADR-0032: Targeted Authentication State Persistence to /data/etc with Ephemeral /etc OverlayFS]]
 - **Real-Time Atomic Credential Synchronization**: [[Architecture/Decisions/ADR-0033 - Real-Time Atomic Credential Synchronization and Reboot-Shutdown Flushes|ADR-0033: Real-Time Atomic Credential Synchronization and Reboot/Shutdown Flushes]]
+- **Declarative Kas Bundle Target Configuration & Strict Verification**: [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]]
+- **Feature Specification (Bundle Target & Verification)**: [[features/yocto-bundle-task-target|Feature: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]]
 - **Feature Specification (Persistent Auth State)**: [[features/yocto-persist-auth-state|Feature: Persistent Authentication & User Account State Across Reboots]]
 - **Feature Specification (Network Strip & Clean Layout)**: [[features/yocto-network-strip-clean-layout|Feature: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
 - **Feature Specification (Hardening & piKMS)**: [[features/yocto-hardening-clean-console-pikms|Feature: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment]]
 - **Feature Specification (Blacksail & RTC)**: [[features/yocto-blacksail-rtc-and-distclean|Feature: Yocto 6.1 (Blacksail), HW-084 (DS3231) RTC & Workspace Distclean]]
+- **Technical Specification (Bundle Target & Verification)**: [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Specification: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
 - **Technical Specification (Persistent Auth State)**: [[Specification/Persistent Authentication and User Account State Across Reboots|Specification: Persistent Authentication & User Account State Across Reboots]]
 - **Technical Specification (Network Strip & Clean Layout)**: [[Specification/Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow|Specification: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
 - **Technical Specification (Hardening & piKMS)**: [[Specification/HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment|Specification: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment]]
 - **Technical Specification (Blacksail & RTC)**: [[Specification/Yocto 6.1 Blacksail Upgrade, HW-084 DS3231 RTC Integration and Workspace Distclean|Specification: Yocto 6.1 Blacksail Upgrade, HW-084 RTC & Distclean]]
+- **Implementation Plan (Bundle Target & Verification)**: [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
 - **Implementation Plan (Persistent Auth State)**: [[Plan/Persistent Authentication and User Account State Across Reboots Implementation Plan|Implementation Plan: Persistent Authentication & User Account State Across Reboots]]
 - **Implementation Plan (Network Strip & Clean Layout)**: [[Plan/Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow Implementation Plan|Implementation Plan: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
 - **Implementation Plan (Hardening & piKMS)**: [[Plan/HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment Implementation Plan|Implementation Plan: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment]]
