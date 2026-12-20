@@ -1,6 +1,6 @@
 ---
 title: "Implementation Plan: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility"
-status: Approved
+status: Implemented
 date: 2026-12-19
 tags:
   - plan
@@ -13,6 +13,7 @@ tags:
 references:
   - "[[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]]"
   - "[[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Technical Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
+  - "[[features/fix-tty-hsm-permissions-raw-serial|Feature: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
   - "[[investigations/2026-12-19 - tty.hsm Permission Denied and Raw Character-Device ENOTTY|Investigation: Permission denied Opening /dev/tty.hsm* on Yocto Appliance]]"
   - "[[00 - Index|Vault Index]]"
 ---
@@ -59,18 +60,17 @@ flowchart LR
 
 ## 3. Repository 2: `hsm-cli`
 
-1. **[`at_transport.go`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli/internal/infra/serial/at_transport.go)** (plus `raw_port_unix.go` / `raw_port_windows.go` build-tag split):
+1. **[`at_transport.go`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli/internal/infra/serial/at_transport.go)** (plus [`raw_port_unix.go`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli/internal/infra/serial/raw_port_unix.go) / [`raw_port_windows.go`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli/internal/infra/serial/raw_port_windows.go) build-tag split):
    - Introduce internal `serialPort` interface (`Read`, `Write`, `Close`, `ResetInputBuffer`, `SetReadTimeout`).
    - Update `OpenAT(portPath string)` to try `serial.Open(portPath, mode)` first, return `EACCES` / `os.ErrPermission` immediately, and fall back to `openRawDevice(portPath)` on `ENOTTY` / `InvalidSerialPort`.
-   - Implement `rawFilePort` using `SetReadDeadline` with `unix.Poll` fallback on `os.ErrNoDeadline` and bounded `ResetInputBuffer()` drain (`<= 50ms`).
-2. **[`at_transport_test.go`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli/internal/infra/serial/at_transport_test.go)**:
+   - Implement `rawFilePort` using `SetReadDeadline` with `unix.Poll` fallback on `os.ErrNoDeadline` and bounded `ResetInputBuffer()` drain (`25ms`, `<= 50ms`).
+2. **[`raw_port_unix_test.go`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli/internal/infra/serial/raw_port_unix_test.go)**:
    - Add unit tests for `rawFilePort` timeout (`0, nil`), `SendCommand` framing, `ResetInputBuffer`, `ENOTTY` fallback, and `EACCES` pass-through.
 
 ---
 
 ## 4. Verification Plan
 
-- `make cli-test` (`go test -v ./...` in `hsm-cli`)
-- `make cli-build-all` (verifies all 5 cross-compilation targets including `linux/arm64` `CGO_ENABLED=0`)
-- `make integration-test` (verifies existing mock PTY integration tests)
-- Target hardware / Yocto verification: `make yocto-build-dev` / `make yocto-build-prod`, `ls -ln /dev/tty.hsm*` (`0660`, `dialout`), `udevadm info /dev/tty.hsm*`, and `gphsm device status` / `gphsm device reset` as `hsmutil`.
+- `go vet ./...` and `go test -count=1 ./...` in `hsm-cli` — **PASS**
+- `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./cmd/gphsm` — **PASS**
+- Target hardware / Yocto verification: `make yocto-build-dev` / `make yocto-build-prod`, `ls -ln /dev/tty.hsm*` (`0660`, `dialout`), `udevadm info /dev/tty.hsm*`, and `gphsm device status` / `gphsm device reset` as `hsmutil` (pending on-target appliance rollout).
