@@ -9,7 +9,7 @@ tags:
   - rauc
   - rpi
 created: 2026-11-01
-updated: 2026-11-12
+updated: 2026-12-19
 status: Approved
 repository: rpi-z2w-yocto-hsm
 ---
@@ -280,19 +280,22 @@ Configured via [`meta-hsm-os/recipes-connectivity/nftables/files/nftables.conf`]
 - Even if a malicious USB device attempts to emulate an Ethernet adapter, all frames are immediately discarded at the netfilter ingress hook.
 
 ### 5.3 Deterministic Hardware Driver (`nrf52840-hsm-kmod`)
-The dedicated kernel module [`meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/rpi-z2w-yocto-hsm/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c):
-1. **CDC-ACM Blacklist**: `blacklist cdc_acm` in [`blacklist-cdc-acm.conf`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/rpi-z2w-yocto-hsm/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/blacklist-cdc-acm.conf) ensures the generic Linux ACM driver does not bind to the dongle.
-2. **Deterministic Device Nodes**:
+The dedicated kernel module [`meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c):
+1. **CDC-ACM Blacklist**: `blacklist cdc_acm` in [`blacklist-cdc-acm.conf`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/blacklist-cdc-acm.conf) ensures the generic Linux ACM driver does not bind to the dongle.
+2. **Deterministic Device Nodes & Permissions**:
    - Matches USB VID `0x1209` and PID `0x0001`.
    - Reads the hardware BLE MAC address from `udev->serial`.
    - Synthesizes device node `/dev/tty.hsm<ble_address><port_index>`.
-   - Udev rule creates convenience symlink `/dev/tty.hsm` pointing to primary device `/dev/tty.hsm*0`.
+   - Assigns `hsm_class->devnode = hsm_devnode;` (with Linux 6.2+ `const struct device *` guard) setting `*mode = 0660;` in `devtmpfs` so nodes are `crw-rw----` even before `udev` runs (see [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037]]).
+   - [`99-nrf52840-hsm.rules`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/99-nrf52840-hsm.rules) uses explicit `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"` scoping to apply `GROUP="dialout"`, `MODE="0660"`, `TAG+="systemd"`, and convenience symlink `/dev/tty.hsm` pointing to primary device `/dev/tty.hsm*0`.
 3. **Production Port Filtering**:
    - In **Production Mode** (`hsm_dev_mode=0`): Interfaces 0 and 1 (Zephyr debug logger console) are deliberately rejected during USB probe (`return -ENODEV`). Only Interfaces 2 and 3 (HSM AT crypto channel) are bound.
    - In **Development Mode** (`hsm_dev_mode=1`): Both debug console and AT channels are registered.
-4. **Linux 6.12+ Compatibility & Recipe Modernization**:
+4. **TTY `ioctl` / `.poll` Compatibility**:
+   - `hsm_fops` implements `.unlocked_ioctl` (`hsm_ioctl`) handling `TCGETS`, `TCSETS`, `TCSETSW`, `TCSETSF`, `TIOCMGET`, `TIOCMSET`, `TIOCMBIS`, `TIOCMBIC`, `TIOCEXCL`, `TIOCNXCL`, `TCFLSH`, `TCSBRK`, and `FIONREAD` with `port->lock` synchronization and `copy_from_user`/`copy_to_user` `-EFAULT` checks, plus `.poll` (`hsm_poll`) returning `EPOLLIN | EPOLLRDNORM | EPOLLOUT | EPOLLWRNORM` when connected or `EPOLLERR | EPOLLHUP` on disconnect, enabling standard serial libraries (`go.bug.st/serial`) to operate without `ENOTTY` (see [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037]]).
+5. **Linux 6.12+ Compatibility & Recipe Modernization**:
    - `file_operations.llseek` assignment is guarded via `#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)` because Linux 6.12+ removed `noop_llseek` (defaulting `NULL` to `no_llseek`).
-   - Recipe [`nrf52840-hsm-kmod.bb`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/rpi-z2w-yocto-hsm/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/nrf52840-hsm-kmod.bb) migrated from legacy `${WORKDIR}` to `${UNPACKDIR}` per Yocto Project 6.1 (`blacksail`) standards.
+   - Recipe [`nrf52840-hsm-kmod.bb`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/nrf52840-hsm-kmod.bb) migrated from legacy `${WORKDIR}` to `${UNPACKDIR}` per Yocto Project 6.1 (`blacksail`) standards.
 
 ### 5.4 Volatile Storage & RAM Overlays
 Implemented via [`meta-hsm-os/recipes-core/volatile-storage/files/hsm-setup-volatile.sh`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/rpi-z2w-yocto-hsm/meta-hsm-os/recipes-core/volatile-storage/files/hsm-setup-volatile.sh):
@@ -580,16 +583,20 @@ To build signed RAUC bundles, the workspace employs a declarative Kas configurat
 - **Targeted Authentication State Persistence**: [[Architecture/Decisions/ADR-0032 - Targeted Authentication State Persistence to data-etc with Ephemeral etc OverlayFS|ADR-0032: Targeted Authentication State Persistence to /data/etc with Ephemeral /etc OverlayFS]]
 - **Real-Time Atomic Credential Synchronization**: [[Architecture/Decisions/ADR-0033 - Real-Time Atomic Credential Synchronization and Reboot-Shutdown Flushes|ADR-0033: Real-Time Atomic Credential Synchronization and Reboot/Shutdown Flushes]]
 - **Declarative Kas Bundle Target Configuration & Strict Verification**: [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]]
+- **Kernel Devnode Permissions, Scoped Udev Rules, and Raw Serial Fallback**: [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]]
+- **Feature Specification (tty.hsm Permissions & Raw-Device TTY Compat)**: [[features/fix-tty-hsm-permissions-raw-serial|Feature: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - **Feature Specification (Bundle Target & Verification)**: [[features/yocto-bundle-task-target|Feature: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]]
 - **Feature Specification (Persistent Auth State)**: [[features/yocto-persist-auth-state|Feature: Persistent Authentication & User Account State Across Reboots]]
 - **Feature Specification (Network Strip & Clean Layout)**: [[features/yocto-network-strip-clean-layout|Feature: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
 - **Feature Specification (Hardening & piKMS)**: [[features/yocto-hardening-clean-console-pikms|Feature: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment]]
 - **Feature Specification (Blacksail & RTC)**: [[features/yocto-blacksail-rtc-and-distclean|Feature: Yocto 6.1 (Blacksail), HW-084 (DS3231) RTC & Workspace Distclean]]
+- **Technical Specification (tty.hsm Permissions & Raw-Device TTY Compat)**: [[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - **Technical Specification (Bundle Target & Verification)**: [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Specification: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
 - **Technical Specification (Persistent Auth State)**: [[Specification/Persistent Authentication and User Account State Across Reboots|Specification: Persistent Authentication & User Account State Across Reboots]]
 - **Technical Specification (Network Strip & Clean Layout)**: [[Specification/Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow|Specification: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
 - **Technical Specification (Hardening & piKMS)**: [[Specification/HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment|Specification: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment]]
 - **Technical Specification (Blacksail & RTC)**: [[Specification/Yocto 6.1 Blacksail Upgrade, HW-084 DS3231 RTC Integration and Workspace Distclean|Specification: Yocto 6.1 Blacksail Upgrade, HW-084 RTC & Distclean]]
+- **Implementation Plan (tty.hsm Permissions & Raw-Device TTY Compat)**: [[Plan/Fix tty.hsm Permissions and Raw-Device TTY Compatibility Implementation Plan|Implementation Plan: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - **Implementation Plan (Bundle Target & Verification)**: [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
 - **Implementation Plan (Persistent Auth State)**: [[Plan/Persistent Authentication and User Account State Across Reboots Implementation Plan|Implementation Plan: Persistent Authentication & User Account State Across Reboots]]
 - **Implementation Plan (Network Strip & Clean Layout)**: [[Plan/Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow Implementation Plan|Implementation Plan: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
