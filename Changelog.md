@@ -6,12 +6,55 @@ tags:
   - history
   - milestones
 created: 2026-10-31
-updated: 2026-11-17
+updated: 2026-12-20
 ---
 
 # Workspace Release Changelog
 
 This document tracks all formal releases, milestone deliveries, and post-merge changelog notes across the orchestrated multi-repository workspace (`ncs-nrf52840dongle-kms`).
+
+---
+
+## [Merged] — 2026-12-20: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility (Merged into main via Yocto PR #2 & CLI PR #5)
+
+> [!NOTE]
+> **Post-Merge Milestone**: Defense-in-depth resolution of `/dev/tty.hsm*` `Permission denied` (`EACCES`) and latent `ENOTTY` failures when the unprivileged `hsmutil` operator runs `gphsm` commands (`gphsm device status`, `gphsm device reset`) on the air-gapped Raspberry Pi HSM appliance ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and host CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli)) successfully merged into `main`. Enforces `0660` (`crw-rw----`) devtmpfs permissions in `nrf52840-hsm-kmod`, scopes `99-nrf52840-hsm.rules` to `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"`, implements TTY `termios` `ioctl` and `.poll` support in `nrf52840_hsm.c`, and adds a bounded raw character-device fallback (`rawFilePort`) in `gphsm` on `ENOTTY` without masking `EACCES`.
+>
+> **Lifecycle Phase**: Phase 6 Post-Merge Complete.
+>
+> **Merged Pull Requests & Commits**:
+> - **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Merged PR [#2 (https://github.com/gpfister/hsm-yocto-rpi/pull/2)](https://github.com/gpfister/hsm-yocto-rpi/pull/2) from `fix/tty-hsm-permissions-raw-serial` into `main` (Worktree/branch cleaned up)
+>   - Commit: [`ba96a96`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`ba96a96df96eb04fede59ff7095e222a7301fa0c`) — *fix(nrf52840-hsm-kmod): set 0660 devnode mode, scope udev rules, add TTY ioctl/poll (#2)*
+> - **Host Management CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**: Merged PR [#5 (https://github.com/gpfister/hsm-cli/pull/5)](https://github.com/gpfister/hsm-cli/pull/5) from `fix/tty-hsm-permissions-raw-serial` into `main` (Worktree/branch cleaned up)
+>   - Commit: [`efc8623`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) (`efc8623990a6703c544c92a8be4f7ce57fbe6641`) — *fix(serial): add raw character-device fallback for /dev/tty.hsm* on ENOTTY (#5)*
+> - **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**: Branch `docs/fix-tty-hsm-permissions-raw-serial`
+>   - Commits: [`13c7bdb`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian), [`5b00805`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian), and post-merge release commit.
+> - **Branch Cleanup**: Feature branches and worktrees (`fix/tty-hsm-permissions-raw-serial`) cleanly merged, deleted, and pruned in `hsm-yocto-offgrid-rpi` and `hsm-cli`.
+>
+> **Deliverable Scope & Changes**:
+> 1. **Kernel Driver `.devnode` Permissions (`nrf52840_hsm.c`)**:
+>    - Assigned `hsm_class->devnode = hsm_devnode;` (`*mode = 0660;` with Linux 6.2+ `const struct device *` guard) so `devtmpfs` creates `/dev/tty.hsm*` with `0660` (`crw-rw----`, never `0666`) even before `udev` rules execute.
+> 2. **Scoped `udev` Rules (`99-nrf52840-hsm.rules`)**:
+>    - Added explicit `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"` scoping to both rules enforcing `GROUP="dialout"`, `MODE="0660"`, `TAG+="systemd"`, and `SYMLINK+="tty.hsm"`.
+> 3. **Kernel Driver TTY `ioctl` & `.poll` Compatibility (`nrf52840_hsm.c`)**:
+>    - Extended `struct hsm_port` with a `port->lock`-protected `struct ktermios termios`, `modem_status`, and `excl`.
+>    - Implemented `.unlocked_ioctl` (`TCGETS`, `TCSETS*`, `TIOCMGET/SET/BIS/BIC`, `TIOCEXCL/NXCL`, `TCFLSH`, `TCSBRK`, `FIONREAD` with `copy_from_user`/`copy_to_user` `-EFAULT` checks) and `.poll` (`EPOLLIN | EPOLLRDNORM | EPOLLOUT | EPOLLWRNORM` when connected; `EPOLLERR | EPOLLHUP` on disconnect).
+> 4. **Raw Character-Device Fallback (`hsm-cli`)**:
+>    - Abstracted `SerialATTransport.port` behind an internal `serialPort` interface (`at_transport.go`), keeping `go.bug.st/serial` as primary for standard TTYs and mock PTYs.
+>    - Surfaces `EACCES`/`os.ErrPermission` immediately without masking permission errors.
+>    - Falls back to `rawFilePort` (`raw_port_unix.go`, `os.OpenFile(..., os.O_RDWR, 0)` with `SetReadDeadline` + `unix.Poll` fallback and `25ms` bounded `ResetInputBuffer()`) on `ENOTTY` / `InvalidSerialPort`, with Windows build-tagged stub (`raw_port_windows.go`) and unit tests (`raw_port_unix_test.go`).
+> 5. **Architecture & Documentation Formalization**:
+>    - Formalized [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]].
+>    - Authored [[investigations/2026-12-19 - tty.hsm Permission Denied and Raw Character-Device ENOTTY|Issue Assessment]], [[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Technical Specification]], [[Plan/Fix tty.hsm Permissions and Raw-Device TTY Compatibility Implementation Plan|Implementation Plan]], and [[features/fix-tty-hsm-permissions-raw-serial|Feature Specification]].
+>    - Updated [[Architecture/07 - Air-Gapped RPi HSM OS Architecture|07 - Air-Gapped RPi HSM OS Architecture]], [[00 - Index|Vault Index]], [[git-status|Workspace Git Status]], and [[Changelog|Workspace Release Changelog]].
+>
+> **Associated Architecture & Decision Artifacts**:
+> - [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]]
+> - [[features/fix-tty-hsm-permissions-raw-serial|Feature Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
+> - [[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Technical Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
+> - [[Plan/Fix tty.hsm Permissions and Raw-Device TTY Compatibility Implementation Plan|Implementation Plan: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
+> - [[investigations/2026-12-19 - tty.hsm Permission Denied and Raw Character-Device ENOTTY|Investigation: Permission denied Opening /dev/tty.hsm* on Yocto Appliance]]
+> - [[Architecture/07 - Air-Gapped RPi HSM OS Architecture|07 - Air-Gapped RPi HSM OS Architecture]]
 
 ---
 
@@ -512,7 +555,7 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 > - **ADR Formalized**: [[Architecture/Decisions/ADR-0015 - HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS11 Equivalence|ADR-0015: HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS#11 Equivalence]]
 > - **Technical Specification**: [[Specification/HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS11 Equivalence|Technical Specification: HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS#11 Equivalence]]
 > - **Feature Note**: [[features/cli-restructuring-bubbletea-pkcs11|HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS#11 Equivalence]]
-> - **Implementation Plan**: [[Plan/HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS11 Equivalence Implementation Plan|Implementation Plan: HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS#11 Equivalence]]
+> - **Implementation Plan**: [[Plan/HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS11 Equivalence Implementation Plan|Implementation Plan: HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS#11 Equivalence]]
 > - **CLI Reference**: [[Development/CLI Reference|CLI Reference (hsmutil)]]
 > - **Status Note**: [[git-status|Workspace Git Status & Repository Topologies]]
 
@@ -545,9 +588,9 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 > - **Feature Specification**: [[features/documentation-terminology-generalization|Documentation Terminology Generalization]]
 > - **Implementation Plan**: [[Plan/Documentation Terminology Generalization Implementation Plan|Documentation Terminology Generalization Implementation Plan]]
 > - **Status Note**: [[git-status|Workspace Git Status & Repository Topologies]]
->
-> ---
->
+
+---
+
 ## [Merged] — 2026-11-05: Fix macOS CDC-ACM Enumeration for Interface 2 (Merged into feature/at-dfu-support)
 
 > [!NOTE]
@@ -723,7 +766,7 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 
 - **Root Cause Assessment**: [[investigations/01 - RPi Zero 2 W First Boot Device Tree Failure|01 - RPi Zero 2 W First Boot Device Tree Failure]] (Session `7727fe1d-b544-42ae-848b-ab6b2767f731`).
 - **Defects Remediated**:
-  1. **Device Tree Handoff (`boot.cmd.in`)**: Eliminated erroneous `load mmc 0:1 ${fdt_addr_r} booti.dtb` which halted with error `-14`. Passed firmware-prepared device tree pointer at `${fdt_addr}` directly to `booti ${kernel_addr_r} - ${fdt_addr}`, preserving VideoCore hardware overlays (`disable-bt`, `disable-wifi`, `dwc2`) and dynamic board configuration.
+  1. **Device Tree Handoff (`boot.cmd.in`)**: Eliminated erroneous `load mmc 0:1 ${fdt_addr_r} booti.dtb` which halted with error `-14`. Passed firmware-prepared device tree pointer at `${fdt_addr}` directly to `booti ${kernel_addr_r} - ${fdt_addr}`, preserving VideoCore hardware overlays (`disable-bt`, `disable-wifi`, `dwc2`).
   2. **VideoCore Bootargs Extraction**: Added `fdt addr ${fdt_addr} && fdt get value bootargs /chosen bootargs` to initialize serial console and kernel parameters from `cmdline.txt`.
   3. **Dual-Slot Kernel Isolation**: Updated RAUC boot logic to load `/boot/Image` directly from the active slot (`mmc 0:2` for Slot A, `mmc 0:3` for Slot B) with fallback to `mmc 0:1`, ensuring atomic kernel updates and rollbacks.
   4. **Dual-Slot WIC Partitioning**: Set `WKS_FILE = "sdimage-dual-raspberrypi.wks.in"` in `kas-project.yml` ensuring Partition 1 (`boot`), Partition 2 (`rootfs_A`), and Partition 3 (`rootfs_B`) are provisioned in `.wic` images.

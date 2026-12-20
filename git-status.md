@@ -6,13 +6,14 @@ tags:
   - repository
   - branches
 created: 2026-10-31
-updated: 2026-11-17
-lifecycle_phase: Phase 6 Post-Merge Complete — Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification
-feature: "[[features/yocto-bundle-task-target|Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]]"
-plan: "[[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]"
+updated: 2026-12-20
+lifecycle_phase: Phase 6 Post-Merge Complete — Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility
+feature: "[[features/fix-tty-hsm-permissions-raw-serial|Feature: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
+plan: "[[Plan/Fix tty.hsm Permissions and Raw-Device TTY Compatibility Implementation Plan|Implementation Plan: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
 adrs:
-  - "[[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]]"
-specification: "[[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]"
+  - "[[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]]"
+specification: "[[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Technical Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
+investigation: "[[investigations/2026-12-19 - tty.hsm Permission Denied and Raw Character-Device ENOTTY|Investigation: Permission denied Opening /dev/tty.hsm* on Yocto Appliance]]"
 changelog: "[[Changelog|Workspace Release Changelog]]"
 ---
 
@@ -28,14 +29,74 @@ This document tracks real-time Git branch topologies, commit records, working di
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Workspace Root** | [nrf52840-hsm](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm) | `main` | Up to date with `origin/main` | `966b004` (*docs(workspace): document targeted authentication persistence and filesystem labeling*) | **Clean** | **Production Ready** |
 | **Firmware** | [hsm-ncs-firmware](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-ncs-firmware) | `main` | Up to date with `origin/main` | `7f516bd` (*docs(firmware): document dual-mode authentication in README*) | **Clean** | **Production Ready** |
-| **CLI** | [hsm-cli](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | `main` | Up to date with `origin/main` | `4be49c7` (*feat(cli): introduce checksummed Shamir custodian share format with fail-fast CRC32 validation (#3)*) | **Clean** | **Production Ready** |
+| **CLI** | [hsm-cli](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | `main` | Up to date with `origin/main` | `efc8623` (*fix(serial): add raw character-device fallback for /dev/tty.hsm* on ENOTTY (#5)*) | **Modified** (`README.md`) | **Phase 6 Post-Merge Complete** |
 | **PKCS#11 Provider** | [hsm-pkcs11](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-pkcs11) | `main` | Up to date with `origin/main` | `d25adea` (*docs(p11): align protocol ID reference with ADR-0013 in README*) | **Clean** | **Production Ready** |
-| **Air-Gapped OS** | [hsm-yocto-offgrid-rpi](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) | `main` | Ahead of `origin/main` (2 commits) | `ced9483` (*docs(bundle): document kas-bundle config, make bundle workflow, and ADR-0035 in README*) | **Clean** | **Phase 6 Post-Merge Complete** |
-| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` | Ahead of `origin/main` (2 commits) | `fd67790` (*docs(release): post-merge changelog and git status for kas bundle fix*) | **Clean** | **Phase 6 Post-Merge Complete** |
+| **Air-Gapped OS** | [hsm-yocto-offgrid-rpi](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) | `main` | Up to date with `origin/main` | `ba96a96` (*fix(nrf52840-hsm-kmod): set 0660 devnode mode, scope udev rules, add TTY ioctl/poll (#2)*) | **Modified** (`README.md`) | **Phase 6 Post-Merge Complete** |
+| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` (worktree `docs/fix-tty-hsm-permissions-raw-serial`) | Ahead 3 / Behind 1 vs `origin/main` | `4baf0bf` (*docs(status): sync git-status.md with latest vault commit*) | **Dirty** (untracked/modified `ADR-0036` / `gphsm version` docs on `main`) | **Phase 6 Post-Merge Complete** |
 
 ---
 
-## 1.0 Merged Milestone: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification (Phase 6 Post-Merge Complete)
+## 1.0 Merged Milestone: Fix `/dev/tty.hsm*` Permissions & Raw-Device / TTY Compatibility (Phase 6 Post-Merge Complete)
+
+> [!NOTE]
+> **Post-Merge Milestone**: Defense-in-depth resolution of `/dev/tty.hsm*` `Permission denied` (`EACCES`) and latent `ENOTTY` failures for the unprivileged `hsmutil` operator on the air-gapped Raspberry Pi HSM appliance ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and host CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli)) successfully merged into `main`. Enforces `0660` (`crw-rw----`) devtmpfs permissions in `nrf52840-hsm-kmod`, scopes `99-nrf52840-hsm.rules` to `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"`, implements TTY `termios` `ioctl` and `.poll` support in `nrf52840_hsm.c`, and adds a bounded raw character-device fallback (`rawFilePort`) in `gphsm` on `ENOTTY` without masking `EACCES`.
+>
+> - **Lifecycle Phase**: Phase 6 Post-Merge Complete (Merged into `main`).
+> - **Base Branch**: `main`
+> - **Merged Pull Requests & Commits**:
+>   - **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Merged PR [#2 (https://github.com/gpfister/hsm-yocto-rpi/pull/2)](https://github.com/gpfister/hsm-yocto-rpi/pull/2) from `fix/tty-hsm-permissions-raw-serial` into `main` (Worktree/branch cleaned up)
+>     - Commit: [`ba96a96`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`ba96a96df96eb04fede59ff7095e222a7301fa0c`) — *fix(nrf52840-hsm-kmod): set 0660 devnode mode, scope udev rules, add TTY ioctl/poll (#2)*
+>   - **Host Management CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**: Merged PR [#5 (https://github.com/gpfister/hsm-cli/pull/5)](https://github.com/gpfister/hsm-cli/pull/5) from `fix/tty-hsm-permissions-raw-serial` into `main` (Worktree/branch cleaned up)
+>     - Commit: [`efc8623`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) (`efc8623990a6703c544c92a8be4f7ce57fbe6641`) — *fix(serial): add raw character-device fallback for /dev/tty.hsm* on ENOTTY (#5)*
+>   - **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**: Branch `docs/fix-tty-hsm-permissions-raw-serial`
+>     - Commit: [`13c7bdb`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) — *docs(plan): document ADR-0037, spec, plan, and investigation for tty.hsm permissions & raw-serial fallback*
+>     - Commit: [`5b00805`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) — *docs(pre-merge): document tty.hsm permissions & raw-serial feature, update index and RPi OS architecture*
+> - **Branch Cleanup**: Feature branches and worktrees (`fix/tty-hsm-permissions-raw-serial`) cleanly merged and removed across `hsm-yocto-offgrid-rpi` and `hsm-cli`.
+> - **Architecture Decision Records**:
+>   - [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]]
+> - **Technical Specification, Plan & Investigation**:
+>   - [[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Technical Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
+>   - [[Plan/Fix tty.hsm Permissions and Raw-Device TTY Compatibility Implementation Plan|Implementation Plan: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
+>   - [[features/fix-tty-hsm-permissions-raw-serial|Feature Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
+>   - [[investigations/2026-12-19 - tty.hsm Permission Denied and Raw Character-Device ENOTTY|Investigation: Permission denied Opening /dev/tty.hsm* on Yocto Appliance]]
+> - **Release Changelog**: [[Changelog|Workspace Release Changelog]]
+
+### 1.0.1 Multi-Repository Git Topology
+
+```mermaid
+gitGraph
+    commit id: "main (base)"
+    branch "fix/tty-hsm-permissions-raw-serial (yocto)" order: 1
+    checkout "fix/tty-hsm-permissions-raw-serial (yocto)"
+    commit id: "ba96a96 (kmod 0660 + udev + ioctl/poll)"
+    checkout main
+    branch "fix/tty-hsm-permissions-raw-serial (cli)" order: 2
+    checkout "fix/tty-hsm-permissions-raw-serial (cli)"
+    commit id: "efc8623 (rawFilePort ENOTTY fallback)"
+    checkout main
+    merge "fix/tty-hsm-permissions-raw-serial (yocto)" id: "Yocto PR #2"
+    merge "fix/tty-hsm-permissions-raw-serial (cli)" id: "CLI PR #5"
+    branch "docs/fix-tty-hsm-permissions-raw-serial" order: 3
+    checkout "docs/fix-tty-hsm-permissions-raw-serial"
+    commit id: "13c7bdb (ADR-0037, spec, plan)"
+    commit id: "5b00805 (pre-merge feature & index)"
+    commit id: "post-merge (git-status & changelog)"
+    checkout main
+```
+
+### Deliverable Components & Post-Merge Verifications
+1. **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**:
+   - Merged PR [#2](https://github.com/gpfister/hsm-yocto-rpi/pull/2) into `main` at [`ba96a96`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi).
+   - Added `hsm_devnode()` (`0660`) with Linux 6.2+ `const struct device *` guard, `hsm_ioctl()` (`TCGETS`/`TCSETS*`/`TIOCM*`/`TIOCEXCL`/`TCFLSH`/`FIONREAD`), and `hsm_poll()` in [`nrf52840_hsm.c`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c).
+   - Scoped [`99-nrf52840-hsm.rules`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/99-nrf52840-hsm.rules) with `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"`.
+2. **Host Management CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**:
+   - Merged PR [#5](https://github.com/gpfister/hsm-cli/pull/5) into `main` at [`efc8623`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli).
+   - Added `serialPort` interface and `ENOTTY` / `InvalidSerialPort` raw character-device fallback (`rawFilePort` with `SetReadDeadline` + `unix.Poll` and `25ms` bounded `ResetInputBuffer()`) while surfacing `EACCES`/`os.ErrPermission` immediately.
+   - Verified with `go vet ./...`, `go test -count=1 ./...`, and `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build ./cmd/gphsm`.
+
+---
+
+## 1.0a Merged Milestone: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Introduction of declarative Kas bundle target configuration (`kas-bundle.yml`), BitBake task target alignment (`update-bundle`), strict error propagation, dynamic machine forwarding, and post-build `.raucb` verification in the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and knowledge vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian)) successfully merged into `main`. Permanently resolves BitBake task failure `Task do_update-bundle does not exist` on `hsm-image-prod`, eliminates error-swallowing fallback logic, and ensures reliable generation of cryptographically signed RAUC A/B system update bundles.
@@ -76,10 +137,10 @@ This document tracks real-time Git branch topologies, commit records, working di
 >    - Authored [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Technical Specification]] and [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan]].
 >    - Authored [[features/yocto-bundle-task-target|Feature Specification: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]].
 >    - Updated [[Development/Yocto Build and RAUC Update Guide|Yocto Build and RAUC Update Guide]], `hsm-yocto-offgrid-rpi/README.md`, and Vault Index (`00 - Index.md`).
->
-> ---
->
-> ## 1.1 Merged Milestone: Shamir Custodian Share Format with CRC32 Checksum (Phase 6 Post-Merge Complete)
+
+---
+
+## 1.1 Merged Milestone: Shamir Custodian Share Format with CRC32 Checksum (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Self-contained 75-character formatted custodian shares (`<index>-<64_hex_share>-<8_hex_crc32>`), fail-fast offline CRC-32 validation, and streamlined single masked prompt authentication ceremony across the host CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli)) and documentation vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian)) successfully merged into `main`. Protects hardware non-volatile retry counters against accidental lockout from transcription typos, prevents index disassociation on physical media, and maintains 100% wire-protocol invariance with nRF52840 firmware (`AT+SHARE`).
@@ -119,10 +180,10 @@ This document tracks real-time Git branch topologies, commit records, working di
 >    - Formalized ADR-0034 in vault.
 >    - Authored Technical Specification, Implementation Plan, and Feature Specification.
 >    - Updated Vault Index (`00 - Index.md`), Vault README (`README.md`), CLI Reference (`Development/CLI Reference.md`), Changelog (`Changelog.md`), and Git Status (`git-status.md`).
->
-> ---
->
-> ## 1.2 Merged Milestone: Persistent Authentication & User Account State Across Reboots (Phase 6 Post-Merge Complete)
+
+---
+
+## 1.2 Merged Milestone: Persistent Authentication & User Account State Across Reboots (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Targeted authentication state persistence, real-time atomic credential synchronization, label-based filesystem mounting, and persistent user home directory preservation for the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace root orchestrator ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm)) successfully merged into `main`. Retains an immutable root filesystem (`read-only-rootfs`) with an ephemeral RAM tmpfs overlay over `/etc` (`/run/overlay/etc-upper`) to prevent configuration drift and guarantee clean RAUC A/B operating system updates, while securely persisting operator credentials (`/etc/shadow`, `/etc/passwd`, `/etc/group`, `/etc/gshadow`) to `/data/etc` (mode `0700`, owner `root:root`). Automatically seeds `/data/etc` on first boot, restores valid credentials on subsequent boots with corruption fallback to prevent lockout, synchronizes changes in real time via systemd path unit (`hsm-persist-auth.path`) and oneshot service (`hsm-persist-auth.service`) with atomic POSIX staging and `sync` flush, guarantees shutdown persistence via `ExecStop` flush hook, standardizes filesystem mounts on volume labels (`LABEL=data`, `LABEL=homefs`), and preserves operator home dotfiles (`.bashrc`, `.keymap`, `.wizard_completed`) across reboots.
@@ -163,10 +224,10 @@ This document tracks real-time Git branch topologies, commit records, working di
 >    - Formalized ADR-0032 and ADR-0033.
 >    - Authored Technical Specification, Implementation Plan, and Feature Specification.
 >    - Synchronized Note 07 (*Air-Gapped RPi HSM OS Architecture*), `00 - Index.md`, `README.md`, `Changelog.md`, and `git-status.md`.
->
-> ---
->
-> ## 1.3 Merged Milestone: Kernel Complete Network Stripping, Clean Sub-Repo Architecture, Environment Conditioning, and gphsm Workflow (Phase 6 Post-Merge Complete)
+
+---
+
+## 1.3 Merged Milestone: Kernel Complete Network Stripping, Clean Sub-Repo Architecture, Environment Conditioning, and gphsm Workflow (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Advanced security hardening, sub-repository layout encapsulation, anti-forensic session protection, and tooling alignment for the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace root orchestrator ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm)) successfully merged into `main`. Completely compiles out IPv4/IPv6 stacks (`# CONFIG_INET is not set`, `# CONFIG_IPV6 is not set`) and Netfilter packet filtering (`# CONFIG_NETFILTER is not set`, `# CONFIG_NF_TABLES is not set`) while strictly preserving `CONFIG_NET=y` and `CONFIG_UNIX=y` for local socket IPC (`systemd`, `udev`), purges user-space `nftables`, deactivates production shell history (`HISTFILE=/dev/null`, `HISTSIZE=0`, `set +o history`), conditions hostnames (`piKMS` prod vs `piKMS-dev` dev), encapsulates all Kas layer checkouts and caches inside `build/` (`build/repos`, `build/downloads`, `build/sstate-cache`), and packages `/usr/local/bin/gphsm` with the legacy `hsmutil` symlink permanently eliminated.
@@ -206,10 +267,10 @@ This document tracks real-time Git branch topologies, commit records, working di
 > 3. **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**:
 >    - Formalized ADR-0028, ADR-0029, ADR-0030, and ADR-0031.
 >    - Updated Note 07 (*Air-Gapped RPi HSM OS Architecture*), Note on *Build Lifecycle and Workspace Clean Routines*, `00 - Index.md`, `README.md`, and `Changelog.md`.
->
-> ---
->
-> ## 1.4 Merged Milestone: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, piKMS Hostname Standardization, and gphsm CLI Alignment (Phase 6 Post-Merge Complete)
+
+---
+
+## 1.4 Merged Milestone: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, piKMS Hostname Standardization, and gphsm CLI Alignment (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Hardening, stealth console optimization, and CLI tooling alignment for the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace root orchestrator ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm)) successfully merged into `main`. Enforces native Linux PAM first-login password expiration (`sp_lstchg=0`) with deduplicated setup wizard, completely deactivates U-Boot network drivers and commands (`no-net.cfg`), eliminates boot logos and suppresses HDMI console noise (`10-clean-console.conf`, `20-quiet-console.conf`), standardizes system identity to `piKMS`, and aligns application packaging to `/usr/local/bin/gphsm` with `/usr/local/bin/hsmutil` symlink.
@@ -257,10 +318,10 @@ This document tracks real-time Git branch topologies, commit records, working di
 > 3. **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**:
 >    - Formalized ADR-0024, ADR-0025, ADR-0026, and ADR-0027.
 >    - Synchronized `00 - Index.md`, `README.md`, `Architecture/07 - Air-Gapped RPi HSM OS Architecture.md`, `Changelog.md`, and `git-status.md`.
->
-> ---
->
-> ## 1.5 Merged Milestone: Yocto 6.1 (Blacksail) Upgrade, HW-084 (DS3231) RTC Integration, and Workspace Distclean Automation (Phase 6 Post-Merge Complete)
+
+---
+
+## 1.5 Merged Milestone: Yocto 6.1 (Blacksail) Upgrade, HW-084 (DS3231) RTC Integration, and Workspace Distclean Automation (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Full modernization of the air-gapped embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and workspace build orchestration successfully merged into `main`. Upgrades build manifests to Yocto Project 6.1 (`blacksail`) and BitBake 2.20, eliminates deprecated syntax (`*_OPTED_OUT`), enforces `${UNPACKDIR}` compliance, and integrates the battery-backed **HW-084 (Maxim DS3231SN)** hardware Real-Time Clock module over primary I2C-1 (Pins 1, 3, 5, 9) for high-precision air-gapped timekeeping. Establishes atomic `make distclean` and `make yocto-distclean` routines with container volume (`rpi_yocto_hsm_tmp`) purging.
@@ -532,7 +593,7 @@ This document tracks real-time Git branch topologies, commit records, working di
 >
 > - **Feature Note**: [[features/cli-restructuring-bubbletea-pkcs11|HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS#11 Equivalence]]
 > - **Technical Specification**: [[Specification/HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS11 Equivalence|Technical Specification: HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS#11 Equivalence]]
-> - **Implementation Plan**: [[Plan/HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS11 Equivalence Implementation Plan|Implementation Plan: HSM CLI Restructuring, Static Compilation, Bubble Tea UX & PKCS#11 Equivalence]]
+> - **Implementation Plan**: [[Plan/HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS11 Equivalence Implementation Plan|Implementation Plan: HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS#11 Equivalence]]
 > - **Architecture Decision Record**: [[Architecture/Decisions/ADR-0015 - HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS11 Equivalence|ADR-0015: HSM CLI Restructuring, Static Compilation, Bubble Tea UX, and PKCS#11 Equivalence]]
 > - **CLI Reference**: [[Development/CLI Reference|CLI Reference (hsmutil)]]
 > - **Release Changelog**: [[Changelog#merged-2026-11-05-hsm-cli-restructuring-static-compilation-bubble-tea-ux-pkcs11-equivalence-merged-into-main|Workspace Release Changelog]]
@@ -1076,6 +1137,7 @@ Connected hardware dongles detected and verified via `hsmutil devices`:
 
 - [[00 - Index|Vault Index]]
 - [[Changelog|Workspace Release Changelog]]
+- [[features/fix-tty-hsm-permissions-raw-serial|Feature Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - [[features/subrepo-rename-hsm-pkcs11|Sub-Repository Renaming to hsm-pkcs11 Feature Specification]]
 - [[Specification/Sub-Repository Renaming to hsm-pkcs11|Sub-Repository Renaming to hsm-pkcs11 Specification]]
 - [[Plan/Sub-Repository Renaming to hsm-pkcs11 Implementation Plan|Sub-Repository Renaming to hsm-pkcs11 Implementation Plan]]
