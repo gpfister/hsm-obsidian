@@ -9,7 +9,7 @@ tags:
   - rauc
   - rpi
 created: 2026-11-01
-updated: 2026-12-19
+updated: 2026-12-22
 status: Approved
 repository: rpi-z2w-yocto-hsm
 ---
@@ -48,7 +48,7 @@ The system establishes seven foundational security invariants:
 2. **Total Packet Drop (`nftables`)**: An unconditional `nftables` policy drops 100% of inbound, outbound, and forwarded traffic. In the event a rogue USB network adapter is attached, all network traffic is discarded at the netfilter ingress layer.
 3. **Immutable Read-Only Filesystem & Volatile Overlays**: The active OS runs from a read-only rootfs (`ext4` or `squashfs`). No persistent modifications to system binaries, configurations, or libraries survive a reboot. Volatile operational state resides strictly in RAM (`tmpfs` mounts for `/media` and `/home/hsmutil`, and `overlayfs` on `/etc` backed by `/run`).
 4. **Zero SSH / Remote Access**: SSH daemons (`dropbear`, `openssh-server`), Telnet, and remote terminal services are completely excluded from the package manifest. Console access is restricted exclusively to the physical HDMI display (`tty1`) with forced hotplug support.
-5. **Deterministic Cryptographic Channel Binding**: Out-of-tree kernel driver `nrf52840-hsm-kmod` detects nRF52840 dongles (`0x1209:0x0001`), creates deterministic `/dev/tty.hsm<ble_address><num>` nodes, and in production mode strictly binds the AT command channel (`cdc_acm_uart1`) while completely suppressing the debug logging port (`cdc_acm_uart0`). The default `cdc_acm` driver is blacklisted.
+5. **Deterministic Cryptographic Channel Binding**: Out-of-tree kernel driver `nrf52840-hsm-kmod` detects nRF52840 dongles (`0x1209:0x0001`), creates role-based `/dev/tty.hsm<ble_address>` (AT channel) and `/dev/tty.hsm<ble_address>-debug` (development debug console) nodes, and in production mode strictly binds the AT command channel (`cdc_acm_uart1`) while completely suppressing the debug logging port (`cdc_acm_uart0`). The default `cdc_acm` driver is blacklisted.
 6. **Zero Log Retention**: In production mode, systemd journald is configured with `Storage=none` and forwards to syslog/kmsg/console are disabled, preventing forensic data recovery from RAM or flash.
 7. **Strict Superuser Lockdown**: In production images, the `root` superuser account is explicitly locked (`usermod -L root`). Operators execute operations through the unprivileged `hsmutil` user account, utilizing setuid root helpers (`hsm-set-date`) only for strictly scoped operations.
 
@@ -71,8 +71,8 @@ graph TD
         HAT --- KEYBOARD
         
         subgraph Ports ["Waveshare USB Ports"]
-            DONGLE1["nRF52840 HSM Dongle #1\n(/dev/tty.hsm<BLE1>0)"]
-            DONGLE2["nRF52840 HSM Dongle #2\n(/dev/tty.hsm<BLE2>0)"]
+            DONGLE1["nRF52840 HSM Dongle #1\n(/dev/tty.hsm<BLE1>)"]
+            DONGLE2["nRF52840 HSM Dongle #2\n(/dev/tty.hsm<BLE2>)"]
             STORAGE["USB Flash Drive (FAT32/ext4)\n(Automounted /media/usb-*)"]
         end
         
@@ -162,7 +162,7 @@ meta-hsm-os/
 │   └── nrf52840-hsm-kmod/
 │       ├── files/nrf52840_hsm.c            # Out-of-tree kernel driver for USB 0x1209:0x0001 (6.12+ llseek)
 │       ├── files/blacklist-cdc-acm.conf    # Modprobe blacklist preventing cdc_acm driver binding
-│       ├── files/99-nrf52840-hsm.rules     # Udev rules for /dev/tty.hsm* permissions & symlink
+│       ├── files/99-nrf52840-hsm.rules     # Udev rules for /dev/tty.hsm* permissions (dialout, 0660)
 │       ├── files/Makefile                  # Kernel module build Makefile
 │       └── nrf52840-hsm-kmod.bb            # Kernel module bitbake recipe (${UNPACKDIR} migration)
 ├── recipes-rauc/
@@ -214,8 +214,7 @@ flowchart TD
         SYSCTL["sysctl: kernel.printk = 1 1 1 1"]
         RTC_DRV["HW-084 DS3231 RTC (I2C-1, rtc-ds1307, CONFIG_RTC_HCTOSYS)\nEarly Boot System Clock Sync (<50ms)"]
         
-        KMOD --> DEV_NODES["/dev/tty.hsm<ble_address><number>"]
-        DEV_NODES --> SYMLINK["/dev/tty.hsm (Symlink)"]
+        KMOD --> DEV_NODES["/dev/tty.hsm<ble_address> (AT)\n/dev/tty.hsm<ble_address>-debug (Dev only)"]
         RTC_DRV --> RTC_DEV["/dev/rtc0"]
     end
 
@@ -241,7 +240,7 @@ flowchart TD
         AUTOMOUNT --> GPHSM
         AUTOMOUNT -. Detects .raucb .-> RAUC_SRV
         RAUC_SRV --> UBOOT
-        SYMLINK --> GPHSM
+        DEV_NODES --> GPHSM
         RTC_DEV --> DATE_PROMPT
     end
 
@@ -282,12 +281,14 @@ Configured via [`meta-hsm-os/recipes-connectivity/nftables/files/nftables.conf`]
 ### 5.3 Deterministic Hardware Driver (`nrf52840-hsm-kmod`)
 The dedicated kernel module [`meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c):
 1. **CDC-ACM Blacklist**: `blacklist cdc_acm` in [`blacklist-cdc-acm.conf`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/blacklist-cdc-acm.conf) ensures the generic Linux ACM driver does not bind to the dongle.
-2. **Deterministic Device Nodes & Permissions**:
+2. **Deterministic Role-Based Device Nodes & Permissions**:
    - Matches USB VID `0x1209` and PID `0x0001`.
    - Reads the hardware BLE MAC address from `udev->serial`.
-   - Synthesizes device node `/dev/tty.hsm<ble_address><port_index>`.
+   - Synthesizes role-based device nodes directly from `iface_num` (eliminating numeric `port_index` suffixes, per [[Architecture/Decisions/ADR-0038 - Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode|ADR-0038]]):
+     - `iface_num >= 2` (HSM AT channel, `cdc_acm_uart1`): `/dev/tty.hsm<ble_address>` in **all** modes (prod and dev).
+     - `iface_num < 2` (Zephyr debug console, `cdc_acm_uart0`, when `hsm_dev_mode != 0`): `/dev/tty.hsm<ble_address>-debug` in **development** mode only.
    - Assigns `hsm_class->devnode = hsm_devnode;` (with Linux 6.2+ `const struct device *` guard) setting `*mode = 0660;` in `devtmpfs` so nodes are `crw-rw----` even before `udev` runs (see [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037]]).
-   - [`99-nrf52840-hsm.rules`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/99-nrf52840-hsm.rules) uses explicit `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"` scoping to apply `GROUP="dialout"`, `MODE="0660"`, `TAG+="systemd"`, and convenience symlink `/dev/tty.hsm` pointing to primary device `/dev/tty.hsm*0`.
+   - [`99-nrf52840-hsm.rules`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/99-nrf52840-hsm.rules) uses explicit `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"` scoping to apply `GROUP="dialout"`, `MODE="0660"`, and `TAG+="systemd"` (with the legacy `/dev/tty.hsm` convenience symlink removed to prevent duplicate device entries in `gphsm devices`).
 3. **Production Port Filtering**:
    - In **Production Mode** (`hsm_dev_mode=0`): Interfaces 0 and 1 (Zephyr debug logger console) are deliberately rejected during USB probe (`return -ENODEV`). Only Interfaces 2 and 3 (HSM AT crypto channel) are bound.
    - In **Development Mode** (`hsm_dev_mode=1`): Both debug console and AT channels are registered.
@@ -429,10 +430,10 @@ Configured via [`kas-project.yml`](file:///Users/gpfister/Development/Projects/g
      ```
    - Prevents forensic persistence of sensitive cryptographic parameters, key IDs, or PIN entries in memory or on disk.
    - Development builds (`HSM_DEV_MODE=1`) omit this profile, preserving standard interactive bash history for developer agility (see [[Architecture/Decisions/ADR-0029 - Production Session History Suppression and Environment-Conditioned Hostnames|ADR-0029]]).
-3. **Canonical CLI Packaging (`gphsm`) & Symlink Deprecation**:
+3. **Canonical CLI Packaging (`gphsm`), `BuildMode` Wiring & Symlink Deprecation**:
    - Recipe [`recipes-support/gphsm/gphsm.bb`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-support/gphsm/gphsm.bb) packages `/usr/local/bin/gphsm` as the sole canonical management executable.
    - The transitional `/usr/local/bin/hsmutil` symlink and BitBake `RPROVIDES` aliases have been permanently eliminated (see [[Architecture/Decisions/ADR-0031 - gphsm Packaging Lifecycle and Complete Deprecation of hsmutil Symlink|ADR-0031]]).
-   - Supports dual build strategies: local binary packaging in development mode (`HSM_DEV_MODE=1`) and upstream Git remote fetching in production mode (`HSM_DEV_MODE=0`).
+   - Maps `HSM_DEV_MODE` (`"0"` &rarr; `prod`, `"1"` &rarr; `debug`) to `-X github.com/gpfister/nrf52840-hsm-cli/internal/version.BuildMode=${BUILD_MODE}` during `do_compile()` (with fallback to prebuilt `gphsm-arm64`), conditioning `gphsm devices` output to compact single-line format in production and verbose multi-line metadata in debug builds (see [[Architecture/Decisions/ADR-0038 - Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode|ADR-0038]]).
 4. **Operator Account Preservation**:
    - The primary appliance operator user account remains `hsmutil:users` with home directory `/home/hsmutil`, preserving existing automated provisioning, auto-login hooks, and credential setups while adopting modern binary tooling.
 
@@ -495,12 +496,12 @@ Configured via [`meta-hsm-os/recipes-core/base-files/files/fstab`](file:///Users
 | **`hsmutil` User** | Escalation Privilege | Standard unprivileged operator, no `sudo` | Sudoer with `NOPASSWD: ALL` |
 | **Clock Setup** | Timestamp Sync Helper | Setuid root `hsm-set-date` helper | Setuid `hsm-set-date` or `sudo date` |
 | **Logging** | Syslog / Journald / Dmesg | Disabled (`Storage=none`, silent console) | Active in RAM (`Storage=volatile`, 64M) |
-| **Dongle Port Binding** | Serial Node Exposure | Only AT command port `/dev/tty.hsm<ble>0` | Both AT command port and debug console |
+| **Dongle Port Binding** | Serial Node Exposure | Only AT command port `/dev/tty.hsm<ble>` | AT command port `/dev/tty.hsm<ble>` and debug console `/dev/tty.hsm<ble>-debug` |
 | **U-Boot Interactivity** | Autoboot Wait & Abort | Non-interactive (`CONFIG_BOOTDELAY=-2`, abort disabled) | Interactive prompt (`CONFIG_BOOTDELAY=2`, abort enabled) |
 | **U-Boot Console Output** | Bootloader Serial Output | Completely silent (`CONFIG_SILENT_CONSOLE=y`, `silent=1`) | Diagnostic banners & RAUC slot `echo` messages |
 | **Kernel Log Visibility** | Early Boot Console Sinks | Silent monitor (`console=tty1 quiet loglevel=0 fsck.mode=skip`) | Multiplexed (`console=serial0,115200 console=tty1 loglevel=7 debug earlyprintk`) |
 | **Password Policy** | Initial Password & Expiration | Initial `password`, `pam_pwquality` enforced, 90-day max age | Same (`password`, `pam_pwquality`, 90-day max age) |
-| **Application Tooling** | Management CLI | `/usr/local/bin/gphsm` (no symlinks) | `/usr/local/bin/gphsm` (no symlinks) |
+| **Application Tooling** | Management CLI | `/usr/local/bin/gphsm` (`BuildMode=prod`, no symlinks) | `/usr/local/bin/gphsm` (`BuildMode=debug`, no symlinks) |
 | **Remote Terminal** | SSH (`sshd` / `dropbear`) | Completely absent | Completely absent |
 
 ---
@@ -584,18 +585,22 @@ To build signed RAUC bundles, the workspace employs a declarative Kas configurat
 - **Real-Time Atomic Credential Synchronization**: [[Architecture/Decisions/ADR-0033 - Real-Time Atomic Credential Synchronization and Reboot-Shutdown Flushes|ADR-0033: Real-Time Atomic Credential Synchronization and Reboot/Shutdown Flushes]]
 - **Declarative Kas Bundle Target Configuration & Strict Verification**: [[Architecture/Decisions/ADR-0035 - Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification|ADR-0035: Declarative Kas Bundle Target Configuration and Strict RAUC Packaging Verification]]
 - **Kernel Devnode Permissions, Scoped Udev Rules, and Raw Serial Fallback**: [[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]]
+- **Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod/Debug CLI BuildMode**: [[Architecture/Decisions/ADR-0038 - Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode|ADR-0038: Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode]]
+- **Feature Specification (tty.hsm Naming & `gphsm devices` Output)**: [[features/fix-tty-hsm-naming-and-devices-output|Feature: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
 - **Feature Specification (tty.hsm Permissions & Raw-Device TTY Compat)**: [[features/fix-tty-hsm-permissions-raw-serial|Feature: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - **Feature Specification (Bundle Target & Verification)**: [[features/yocto-bundle-task-target|Feature: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification]]
 - **Feature Specification (Persistent Auth State)**: [[features/yocto-persist-auth-state|Feature: Persistent Authentication & User Account State Across Reboots]]
 - **Feature Specification (Network Strip & Clean Layout)**: [[features/yocto-network-strip-clean-layout|Feature: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
 - **Feature Specification (Hardening & piKMS)**: [[features/yocto-hardening-clean-console-pikms|Feature: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment]]
 - **Feature Specification (Blacksail & RTC)**: [[features/yocto-blacksail-rtc-and-distclean|Feature: Yocto 6.1 (Blacksail), HW-084 (DS3231) RTC & Workspace Distclean]]
+- **Technical Specification (tty.hsm Naming & `gphsm devices` Output)**: [[Specification/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output|Specification: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
 - **Technical Specification (tty.hsm Permissions & Raw-Device TTY Compat)**: [[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - **Technical Specification (Bundle Target & Verification)**: [[Specification/Fix BitBake do_update-bundle Task Failure During make yocto-bundle|Specification: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
 - **Technical Specification (Persistent Auth State)**: [[Specification/Persistent Authentication and User Account State Across Reboots|Specification: Persistent Authentication & User Account State Across Reboots]]
 - **Technical Specification (Network Strip & Clean Layout)**: [[Specification/Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow|Specification: Kernel Network Stripping, Clean Subrepo Architecture, Environment Conditioning, and gphsm Workflow]]
 - **Technical Specification (Hardening & piKMS)**: [[Specification/HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment|Specification: HSM Yocto OS Hardening, Clean Console, U-Boot Network Deactivation, and gphsm CLI Alignment]]
 - **Technical Specification (Blacksail & RTC)**: [[Specification/Yocto 6.1 Blacksail Upgrade, HW-084 DS3231 RTC Integration and Workspace Distclean|Specification: Yocto 6.1 Blacksail Upgrade, HW-084 RTC & Distclean]]
+- **Implementation Plan (tty.hsm Naming & `gphsm devices` Output)**: [[Plan/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output Implementation Plan|Implementation Plan: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
 - **Implementation Plan (tty.hsm Permissions & Raw-Device TTY Compat)**: [[Plan/Fix tty.hsm Permissions and Raw-Device TTY Compatibility Implementation Plan|Implementation Plan: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - **Implementation Plan (Bundle Target & Verification)**: [[Plan/Fix BitBake do_update-bundle Task Failure During make yocto-bundle Implementation Plan|Implementation Plan: Fix BitBake do_update-bundle Task Failure During make yocto-bundle]]
 - **Implementation Plan (Persistent Auth State)**: [[Plan/Persistent Authentication and User Account State Across Reboots Implementation Plan|Implementation Plan: Persistent Authentication & User Account State Across Reboots]]
