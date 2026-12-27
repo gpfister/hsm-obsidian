@@ -6,12 +6,51 @@ tags:
   - history
   - milestones
 created: 2026-10-31
-updated: 2026-12-20
+updated: 2026-12-27
 ---
 
 # Workspace Release Changelog
 
 This document tracks all formal releases, milestone deliveries, and post-merge changelog notes across the orchestrated multi-repository workspace (`ncs-nrf52840dongle-kms`).
+
+---
+
+## [Merged] — 2026-12-27: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output (Merged into main via Yocto PR #3 & CLI PR #6)
+
+> [!NOTE]
+> **Post-Merge Milestone**: Standardization of Linux HSM device node naming, elimination of duplicate device entries in `gphsm devices`, and `BuildMode`-conditioned `gphsm devices` output across the air-gapped Raspberry Pi HSM appliance ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and host CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli)) successfully merged into `main`. Replaces inverted numeric `0`/`1` `port_index` suffixes in `nrf52840-hsm-kmod` with role-based `/dev/tty.hsm<serial>` (AT channel) and `/dev/tty.hsm<serial>-debug` (Zephyr console, `hsm_dev_mode != 0` only), removes the redundant `/dev/tty.hsm` udev symlink, hardens `gphsm` serial discovery (`-debug` stripping/demotion, bare `tty.hsm` skip, `filepath.EvalSymlinks` deduplication), and introduces `BuildMode` (`prod` vs `debug`) wired from `HSM_DEV_MODE` in `gphsm.bb` and `make build-debug` in `hsm-cli`.
+>
+> **Lifecycle Phase**: Phase 6 Post-Merge Complete.
+>
+> **Merged Pull Requests & Commits**:
+> - **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Merged PR [#3 (https://github.com/gpfister/hsm-yocto-rpi/pull/3)](https://github.com/gpfister/hsm-yocto-rpi/pull/3) from `bugfix/tty-hsm-naming-and-devices-output` into `main` (Worktree/branch cleaned up)
+>   - Commit: [`0133833`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`01338337bcbd83145b6a3c0a74bf83d435309063`) — *fix(hsm-kmod,gphsm): use role-based /dev/tty.hsm* naming, drop tty.hsm symlink, wire HSM_DEV_MODE to BuildMode (#3)*
+> - **Host Management CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**: Merged PR [#6 (https://github.com/gpfister/hsm-cli/pull/6)](https://github.com/gpfister/hsm-cli/pull/6) from `bugfix/tty-hsm-naming-and-devices-output` into `main` (Worktree/branch cleaned up)
+>   - Commit: [`09cb422`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) (`09cb4227f52a916bc0d02727b080626b704de735`) — *fix(serial,cli): harden tty.hsm* discovery and condition devices output on BuildMode (#6)*
+> - **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**: Branch `docs/fix-tty-hsm-naming`
+>   - Commits: [`f3b8909`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian), [`d515327`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian), and post-merge release commit.
+> - **Branch Cleanup**: Feature branches and worktrees (`bugfix/tty-hsm-naming-and-devices-output` / `fix-tty-hsm-naming`) cleanly merged, deleted, and pruned in `hsm-yocto-offgrid-rpi` and `hsm-cli`.
+>
+> **Deliverable Scope & Changes**:
+> 1. **Interface-Role Device Node Naming (`nrf52840_hsm.c`)**:
+>    - Replaced inverted numeric `0`/`1` `port_index` suffixes with `/dev/tty.hsm<serial>` for the HSM AT channel (`iface_num >= 2`, all modes) and `/dev/tty.hsm<serial>-debug` for the Zephyr debug console (`iface_num < 2`, `hsm_dev_mode != 0` only).
+> 2. **Removal of `/dev/tty.hsm` udev Symlink (`99-nrf52840-hsm.rules`)**:
+>    - Removed `SYMLINK+="tty.hsm"` while preserving `GROUP="dialout", MODE="0660", TAG+="systemd"` for `KERNEL=="tty.hsm*"`.
+> 3. **CLI Serial Discovery Hardening (`hsm-cli/internal/infra/serial/discovery.go`)**:
+>    - Strips `-debug` case-insensitively in `ExtractBLEAddressFromPort()`, demotes `-debug` by `-100` in `PortPriority()`, skips bare `tty.hsm`, and deduplicates canonical paths via `filepath.EvalSymlinks()` in `scanHSMDevNodesFromGlob()`.
+> 4. **Prod/Debug `BuildMode` & `gphsm devices` Output (`version.go`, `device.go`, `Makefile`, `gphsm.bb`)**:
+>    - Introduced `BuildMode = "prod"` (wired from `HSM_DEV_MODE` in `gphsm.bb` and `make build-debug` in `hsm-cli`), emitting compact single-line output (`DataPort` + `Serial`) in production and verbose multi-line metadata in debug builds while keeping `gphsm devices --json` invariant.
+> 5. **Architecture & Documentation Formalization**:
+>    - Formalized [[Architecture/Decisions/ADR-0038 - Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode|ADR-0038: Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode]].
+>    - Authored [[Specification/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output|Technical Specification]], [[Plan/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output Implementation Plan|Implementation Plan]], and [[features/fix-tty-hsm-naming-and-devices-output|Feature Specification]].
+>    - Updated [[Architecture/07 - Air-Gapped RPi HSM OS Architecture|07 - Air-Gapped RPi HSM OS Architecture]], [[00 - Index|Vault Index]], [[git-status|Workspace Git Status]], and [[Changelog|Workspace Release Changelog]].
+>
+> **Associated Architecture & Decision Artifacts**:
+> - [[Architecture/Decisions/ADR-0038 - Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode|ADR-0038: Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode]]
+> - [[features/fix-tty-hsm-naming-and-devices-output|Feature Specification: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
+> - [[Specification/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output|Technical Specification: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod-Debug Output]]
+> - [[Plan/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output Implementation Plan|Implementation Plan: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod-Debug Output]]
+> - [[Architecture/07 - Air-Gapped RPi HSM OS Architecture|07 - Air-Gapped RPi HSM OS Architecture]]
 
 ---
 
@@ -431,7 +470,7 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 > **Lifecycle Phase**: Phase 6 Post-Merge Complete.
 >
 > **Pull Request & Commits**:
-> - **Workspace Root ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm))**: Merged PR [#1 (https://github.com/gpfister/hsm/pull/1)](https://github.com/gpfister/hsm/pull/1) from `task/rename-subrepo-hsm-pkcs11` &rarr; `main`
+> - **Workspace Root ([`nrf52840-hsm`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm))**: Merged PR [#1 (https://github.com/gpfister/hsm/pull/1)](https://github.com/gpfister/hsm/pull/1) into `main`
 >   - Squashed Commit: [`81d2cb9`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm) (`81d2cb9`) — *chore(workspace): standardize PKCS#11 sub-repo to hsm-pkcs11 (#1)*
 >   - Branch Cleanup: Local and remote `task/rename-subrepo-hsm-pkcs11` deleted and pruned.
 > - **PKCS#11 Sub-Repo ([`hsm-pkcs11`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-pkcs11))**: Reconfigured git origin to `git@github.com:gpfister/hsm-pkcs11.git` tracking `main`.
@@ -498,6 +537,7 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 > 3. **Host CLI Rebranding to `gphsm` (`hsm-cli`)**:
 >    - Rebranded executable to `gphsm` with backward-compatible `hsmutil` and `hsmutils` symlinks.
 >    - Dual-mode initialization wizard (`gphsm device init`) with interactive TTY prompts for PIN vs Shamir mode.
+
 >    - Embedded pure-Go `pam_pwquality` validation enforcing Yocto appliance password complexity.
 >    - Auto-detecting `gphsm unlock` (alias `auth`) handling PIN prompts and custodian share ceremonies.
 >    - Purged legacy internal `p11` diagnostic commands and dynamic PKCS#11 loaders.
@@ -841,7 +881,7 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 | Subsystem | Merged Branch | Merge Commit | Key Additions |
 | :--- | :--- | :--- | :--- |
 | **Firmware** (`nrf52840-hsm-firmware`) | `feature/usb-descriptors-ble-address` $\rightarrow$ `main` | [`adb9c1e`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/nrf52840-hsm-firmware) | Dynamic FICR BLE serial number hook, runtime protocol patching (`0x0001`/`0x0002`), custom string descriptors. |
-| **CLI** (`nrf52840-hsm-cli`) | `feature/usb-descriptors-ble-address` $\rightarrow$ `main` | [`c9f4590`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/nrf52840-hsm-cli) | Port autodiscovery heuristics (score suffix `3`), `hsmutil devices` (`list`) command, `--serial` (`-s`) flag, `NRF52840_HSM_SERIAL`. |
+| **CLI** (`nrf52840-hsm-cli`) | `feature/usb-descriptors-ble-address` $\rightarrow$ `main` | [`c9f4590`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | Port autodiscovery heuristics (score suffix `3`), `hsmutil devices` (`list`) command, `--serial` (`-s`) flag, `NRF52840_HSM_SERIAL`. |
 | **PKCS#11** (`nrf52840-hsm-libpkcs11`) | `feature/usb-descriptors-ble-address` $\rightarrow$ `main` | [`4673116`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/nrf52840-hsm-libpkcs11) | Port candidate scoring (`serial_score_candidate`), quicksort candidate prioritization, `NRF52840_HSM_SERIAL` support. |
 | **Docs Vault** (`nrf52840-hsm-obsidian`) | `master` | [`c29b40a`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/nrf52840-hsm-obsidian) | Feature specification, implementation plan, ADR-0001, ADR-0002, ADR-0003, Phase 3-5 session logs. |
 | **Workspace Root** (`nrf52840-hsm`) | `master` / `main` | [`4b6d55b`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm) | Root README update with deterministic macOS port mappings, interface tables, and device targeting instructions. |
@@ -881,7 +921,7 @@ This document tracks all formal releases, milestone deliveries, and post-merge c
 
 #### PKCS#11 Library Provider (`nrf52840-hsm-libpkcs11`)
 - **Candidate Port Scoring**:
-  - Implemented `serial_score_candidate()`: assigns score `1000` to `tty.usbmodem*3`, `900` to `cu.usbmodem*3`, demoting suffix `1` candidates.
+  - Implemented `serial_score_candidate()`: assigns score `1000` to `tty.usbmodem*3`, `900` to `ttyACM*`, `800` to `ttyUSB*`, and `100` to `tty.usbmodem*1`.
   - Ordered candidates via `qsort` and `compare_port_candidates` before probing.
 - **Direct Serial Targeting**:
   - Supports `NRF52840_HSM_SERIAL` environment variable for direct node synthesis `/dev/tty.usbmodem<SERIAL>3`.

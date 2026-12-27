@@ -1,8 +1,8 @@
 ---
 title: "Feature: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output"
-status: Implemented (Verified, Pending Merge)
+status: Merged
 date: 2026-12-20
-updated: 2026-12-22
+updated: 2026-12-27
 tags:
   - feature
   - kernel
@@ -18,6 +18,8 @@ references:
   - "[[features/fix-tty-hsm-permissions-raw-serial|Feature: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
   - "[[Architecture/07 - Air-Gapped RPi HSM OS Architecture|Air-Gapped RPi HSM OS Architecture]]"
   - "[[00 - Index|Vault Index]]"
+  - "[[Changelog|Workspace Release Changelog]]"
+  - "[[git-status|Workspace Git Status]]"
 ---
 
 # Feature: Linux `/dev/tty.hsm*` Naming, Duplicate `gphsm devices` Fix, and Prod/Debug `gphsm devices` Output
@@ -35,12 +37,14 @@ This feature standardizes Linux HSM device node naming, eliminates duplicate dev
 
 ## 2. Implementation & Verification Status
 
-- **Status**: **Implemented & Verified (Pending Merge)** (`slug=fix-tty-hsm-naming`).
+- **Status**: **Merged** (`slug=fix-tty-hsm-naming`, Phase 6 Post-Merge Complete).
 - **Code Review**: **PASSED** ([review-fix-tty-hsm-naming.md](file:///Users/gpfister/.gemini/antigravity/brain/7e416491-ece1-4ecc-a95c-c019f7c1cb0d/review-fix-tty-hsm-naming.md)) — all planned changes verified with zero unplanned changes.
-- **Verified Commits & Worktrees**:
-  - `hsm-yocto-offgrid-rpi` commit `b204cb3` on `bugfix/tty-hsm-naming-and-devices-output` (`hsm-yocto-offgrid-rpi/.worktrees/fix-tty-hsm-naming`):
+- **Merged Pull Requests & Commits**:
+  - **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Merged PR [#3](https://github.com/gpfister/hsm-yocto-rpi/pull/3) from `bugfix/tty-hsm-naming-and-devices-output` into `main` (Worktree/branch cleaned up)
+    - Commit: [`0133833`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`01338337bcbd83145b6a3c0a74bf83d435309063`) — *fix(hsm-kmod,gphsm): use role-based /dev/tty.hsm* naming, drop tty.hsm symlink, wire HSM_DEV_MODE to BuildMode (#3)*
     - Modified `nrf52840_hsm.c`, `99-nrf52840-hsm.rules`, `gphsm.bb`, `nrf52840-hsm-kmod.bb`, `kas-prod.yml`, `README.md`.
-  - `hsm-cli` commit `f5ab24b` on `bugfix/tty-hsm-naming-and-devices-output` (`hsm-cli/.worktrees/fix-tty-hsm-naming`):
+  - **Host Management CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**: Merged PR [#6](https://github.com/gpfister/hsm-cli/pull/6) from `bugfix/tty-hsm-naming-and-devices-output` into `main` (Worktree/branch cleaned up)
+    - Commit: [`09cb422`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) (`09cb4227f52a916bc0d02727b080626b704de735`) — *fix(serial,cli): harden tty.hsm* discovery and condition devices output on BuildMode (#6)*
     - Modified/added `internal/infra/serial/discovery.go`, `internal/infra/serial/discovery_test.go`, `internal/version/version.go`, `Makefile`, `internal/ui/cli/device.go`, `internal/ui/cli/device_test.go`, `internal/ui/cli/version_test.go`.
 - **Verification Results**:
   - `hsm-cli`: `go test -count=1 ./...` **PASS** (all 6 packages: `domain`, `protocol`, `serial`, `cli`, `usecases`, `version`).

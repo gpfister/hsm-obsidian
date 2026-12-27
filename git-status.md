@@ -6,14 +6,13 @@ tags:
   - repository
   - branches
 created: 2026-10-31
-updated: 2026-12-20
-lifecycle_phase: Phase 6 Post-Merge Complete — Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility
-feature: "[[features/fix-tty-hsm-permissions-raw-serial|Feature: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
-plan: "[[Plan/Fix tty.hsm Permissions and Raw-Device TTY Compatibility Implementation Plan|Implementation Plan: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
+updated: 2026-12-27
+lifecycle_phase: Phase 6 Post-Merge Complete — Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output
+feature: "[[features/fix-tty-hsm-naming-and-devices-output|Feature: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]"
+plan: "[[Plan/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output Implementation Plan|Implementation Plan: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]"
 adrs:
-  - "[[Architecture/Decisions/ADR-0037 - Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback|ADR-0037: Kernel Devnode Permissions, Scoped Udev Rules, and Raw Character-Device Serial Fallback]]"
-specification: "[[Specification/Fix tty.hsm Permissions and Raw-Device TTY Compatibility|Technical Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]"
-investigation: "[[investigations/2026-12-19 - tty.hsm Permission Denied and Raw Character-Device ENOTTY|Investigation: Permission denied Opening /dev/tty.hsm* on Yocto Appliance]]"
+  - "[[Architecture/Decisions/ADR-0038 - Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode|ADR-0038: Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode]]"
+specification: "[[Specification/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output|Technical Specification: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]"
 changelog: "[[Changelog|Workspace Release Changelog]]"
 ---
 
@@ -29,14 +28,74 @@ This document tracks real-time Git branch topologies, commit records, working di
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Workspace Root** | [nrf52840-hsm](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm) | `main` | Up to date with `origin/main` | `966b004` (*docs(workspace): document targeted authentication persistence and filesystem labeling*) | **Clean** | **Production Ready** |
 | **Firmware** | [hsm-ncs-firmware](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-ncs-firmware) | `main` | Up to date with `origin/main` | `7f516bd` (*docs(firmware): document dual-mode authentication in README*) | **Clean** | **Production Ready** |
-| **CLI** | [hsm-cli](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | `main` | Up to date with `origin/main` | `efc8623` (*fix(serial): add raw character-device fallback for /dev/tty.hsm* on ENOTTY (#5)*) | **Modified** (`README.md`) | **Phase 6 Post-Merge Complete** |
+| **CLI** | [hsm-cli](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) | `main` | Up to date with `origin/main` | `09cb422` (*fix(serial,cli): harden tty.hsm* discovery and condition devices output on BuildMode (#6)*) | **Modified** (`README.md`) | **Phase 6 Post-Merge Complete** |
 | **PKCS#11 Provider** | [hsm-pkcs11](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-pkcs11) | `main` | Up to date with `origin/main` | `d25adea` (*docs(p11): align protocol ID reference with ADR-0013 in README*) | **Clean** | **Production Ready** |
-| **Air-Gapped OS** | [hsm-yocto-offgrid-rpi](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) | `main` | Up to date with `origin/main` | `ba96a96` (*fix(nrf52840-hsm-kmod): set 0660 devnode mode, scope udev rules, add TTY ioctl/poll (#2)*) | **Modified** (`README.md`) | **Phase 6 Post-Merge Complete** |
-| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` (worktree `docs/fix-tty-hsm-permissions-raw-serial`) | Ahead 3 / Behind 1 vs `origin/main` | `4baf0bf` (*docs(status): sync git-status.md with latest vault commit*) | **Dirty** (untracked/modified `ADR-0036` / `gphsm version` docs on `main`) | **Phase 6 Post-Merge Complete** |
+| **Air-Gapped OS** | [hsm-yocto-offgrid-rpi](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) | `main` | Up to date with `origin/main` | `0133833` (*fix(hsm-kmod,gphsm): use role-based /dev/tty.hsm* naming, drop tty.hsm symlink, wire HSM_DEV_MODE to BuildMode (#3)*) | **Modified** (`README.md`) | **Phase 6 Post-Merge Complete** |
+| **Obsidian Vault** | [hsm-obsidian](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) | `main` (worktree `docs/fix-tty-hsm-naming`) | Up to date with `origin/main` (worktree ahead) | `947b8b7` (*docs: /dev/tty.hsm* permissions & raw character-device fallback (#3)*) | **Clean** (worktree `docs/fix-tty-hsm-naming` active) | **Phase 6 Post-Merge Complete** |
 
 ---
 
-## 1.0 Merged Milestone: Fix `/dev/tty.hsm*` Permissions & Raw-Device / TTY Compatibility (Phase 6 Post-Merge Complete)
+## 1.0 Merged Milestone: Linux `/dev/tty.hsm*` Naming, Duplicate `gphsm devices` Fix, and Prod/Debug Output (Phase 6 Post-Merge Complete)
+
+> [!NOTE]
+> **Post-Merge Milestone**: Standardization of Linux HSM device node naming, elimination of duplicate device entries in `gphsm devices`, and `BuildMode`-conditioned `gphsm devices` output across the air-gapped Raspberry Pi HSM appliance ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and host CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli)) successfully merged into `main`. Replaces inverted numeric `0`/`1` `port_index` suffixes in `nrf52840-hsm-kmod` with `/dev/tty.hsm<serial>` (AT channel) and `/dev/tty.hsm<serial>-debug` (Zephyr console, `hsm_dev_mode != 0` only), removes the redundant `/dev/tty.hsm` udev symlink, hardens `gphsm` serial discovery (`-debug` stripping/demotion, bare `tty.hsm` skip, `filepath.EvalSymlinks` deduplication), and introduces `BuildMode` (`prod` vs `debug`) wired from `HSM_DEV_MODE` in `gphsm.bb` and `make build-debug` in `hsm-cli`.
+>
+> - **Lifecycle Phase**: Phase 6 Post-Merge Complete (Merged into `main`).
+> - **Base Branch**: `main`
+> - **Merged Pull Requests & Commits**:
+>   - **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**: Merged PR [#3 (https://github.com/gpfister/hsm-yocto-rpi/pull/3)](https://github.com/gpfister/hsm-yocto-rpi/pull/3) from `bugfix/tty-hsm-naming-and-devices-output` into `main` (Worktree/branch cleaned up)
+>     - Commit: [`0133833`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi) (`01338337bcbd83145b6a3c0a74bf83d435309063`) — *fix(hsm-kmod,gphsm): use role-based /dev/tty.hsm* naming, drop tty.hsm symlink, wire HSM_DEV_MODE to BuildMode (#3)*
+>   - **Host Management CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**: Merged PR [#6 (https://github.com/gpfister/hsm-cli/pull/6)](https://github.com/gpfister/hsm-cli/pull/6) from `bugfix/tty-hsm-naming-and-devices-output` into `main` (Worktree/branch cleaned up)
+>     - Commit: [`09cb422`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) (`09cb4227f52a916bc0d02727b080626b704de735`) — *fix(serial,cli): harden tty.hsm* discovery and condition devices output on BuildMode (#6)*
+>   - **Knowledge Vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian))**: Branch `docs/fix-tty-hsm-naming`
+>     - Commit: [`f3b8909`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) — *docs: post-plan ADR-0038, spec, plan, and feature for tty.hsm naming & devices output*
+>     - Commit: [`d515327`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian) — *docs(pre-merge): update RPi OS architecture and feature status for tty.hsm naming & BuildMode*
+> - **Branch Cleanup**: Feature branches and worktrees (`bugfix/tty-hsm-naming-and-devices-output` / `fix-tty-hsm-naming`) cleanly merged and removed across `hsm-yocto-offgrid-rpi` and `hsm-cli`.
+> - **Architecture Decision Records**:
+>   - [[Architecture/Decisions/ADR-0038 - Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode|ADR-0038: Role-Based tty.hsm Naming, Symlink Removal, Discovery Hardening, and Prod-Debug CLI BuildMode]]
+> - **Technical Specification & Plan**:
+>   - [[Specification/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output|Technical Specification: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
+>   - [[Plan/Linux tty.hsm Naming, Duplicate gphsm devices Fix, and Prod-Debug Output Implementation Plan|Implementation Plan: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
+>   - [[features/fix-tty-hsm-naming-and-devices-output|Feature Specification: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
+> - **Release Changelog**: [[Changelog|Workspace Release Changelog]]
+
+### 1.0.0 Multi-Repository Git Topology
+
+```mermaid
+gitGraph
+    commit id: "main (base)"
+    branch "bugfix/tty-hsm-naming (yocto)" order: 1
+    checkout "bugfix/tty-hsm-naming (yocto)"
+    commit id: "0133833 (role naming + BuildMode)"
+    checkout main
+    branch "bugfix/tty-hsm-naming (cli)" order: 2
+    checkout "bugfix/tty-hsm-naming (cli)"
+    commit id: "09cb422 (discovery + BuildMode)"
+    checkout main
+    merge "bugfix/tty-hsm-naming (yocto)" id: "Yocto PR #3"
+    merge "bugfix/tty-hsm-naming (cli)" id: "CLI PR #6"
+    branch "docs/fix-tty-hsm-naming" order: 3
+    checkout "docs/fix-tty-hsm-naming"
+    commit id: "f3b8909 (ADR-0038, spec, plan)"
+    commit id: "d515327 (pre-merge arch & feature)"
+    commit id: "post-merge (git-status & changelog)"
+    checkout main
+```
+
+### Deliverable Components & Post-Merge Verifications
+1. **Air-Gapped Embedded Linux OS ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi))**:
+   - Merged PR [#3](https://github.com/gpfister/hsm-yocto-rpi/pull/3) into `main` at [`0133833`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi).
+   - Replaced numeric `0`/`1` `port_index` suffixes in [`nrf52840_hsm.c`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/nrf52840_hsm.c) with `/dev/tty.hsm<serial>` (AT channel) and `/dev/tty.hsm<serial>-debug` (Zephyr console, `hsm_dev_mode != 0` only).
+   - Removed `SYMLINK+="tty.hsm"` from [`99-nrf52840-hsm.rules`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi/meta-hsm-os/recipes-kernel/nrf52840-hsm-kmod/files/99-nrf52840-hsm.rules).
+   - Wired `HSM_DEV_MODE` to `BuildMode` (`prod` vs `debug`) in `gphsm.bb`.
+2. **Host Management CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli))**:
+   - Merged PR [#6](https://github.com/gpfister/hsm-cli/pull/6) into `main` at [`09cb422`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli).
+   - Hardened `discovery.go` (`-debug` stripping/demotion, bare `tty.hsm` skip, `filepath.EvalSymlinks` deduplication) and conditioned `gphsm devices` human output on `BuildMode` while keeping `--json` invariant.
+   - Verified with `go test -count=1 ./...`, `go vet ./...`, `make build`, and `make build-debug`.
+
+---
+
+## 1.0a Merged Milestone: Fix `/dev/tty.hsm*` Permissions & Raw-Device / TTY Compatibility (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Defense-in-depth resolution of `/dev/tty.hsm*` `Permission denied` (`EACCES`) and latent `ENOTTY` failures for the unprivileged `hsmutil` operator on the air-gapped Raspberry Pi HSM appliance ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and host CLI ([`hsm-cli`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli)) successfully merged into `main`. Enforces `0660` (`crw-rw----`) devtmpfs permissions in `nrf52840-hsm-kmod`, scopes `99-nrf52840-hsm.rules` to `ACTION=="add|change", SUBSYSTEM=="nrf52840_hsm"`, implements TTY `termios` `ioctl` and `.poll` support in `nrf52840_hsm.c`, and adds a bounded raw character-device fallback (`rawFilePort`) in `gphsm` on `ENOTTY` without masking `EACCES`.
@@ -96,7 +155,7 @@ gitGraph
 
 ---
 
-## 1.0a Merged Milestone: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification (Phase 6 Post-Merge Complete)
+## 1.0b Merged Milestone: Declarative Kas Bundle Target Configuration & Strict RAUC Packaging Verification (Phase 6 Post-Merge Complete)
 
 > [!NOTE]
 > **Post-Merge Milestone**: Introduction of declarative Kas bundle target configuration (`kas-bundle.yml`), BitBake task target alignment (`update-bundle`), strict error propagation, dynamic machine forwarding, and post-build `.raucb` verification in the air-gapped embedded Linux operating system ([`hsm-yocto-offgrid-rpi`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-yocto-offgrid-rpi)) and knowledge vault ([`hsm-obsidian`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-obsidian)) successfully merged into `main`. Permanently resolves BitBake task failure `Task do_update-bundle does not exist` on `hsm-image-prod`, eliminates error-swallowing fallback logic, and ensures reliable generation of cryptographically signed RAUC A/B system update bundles.
@@ -548,33 +607,34 @@ gitGraph
 > ### 1.0.2 Multi-Repository Git Topology
 >
 > ```mermaid
-> gitGraph
->     commit id: "Workspace Align"
->     branch "task/dual-mode-workspace-alignment" order: 1
->     checkout "task/dual-mode-workspace-alignment"
->     commit id: "0907c44 (Root test harness)"
->     commit id: "2848d50 (Root docs)"
->     checkout main
->     branch "feature/dual-mode-auth" order: 2
->     checkout "feature/dual-mode-auth"
->     commit id: "f30484f (Firmware keystore)"
->     commit id: "7f516bd (Firmware docs)"
->     checkout main
->     branch "feature/gphsm-dual-mode" order: 3
->     checkout "feature/gphsm-dual-mode"
->     commit id: "14ea65f (CLI gphsm & pwquality)"
->     checkout main
->     branch "task/rename-libgphsm-dual-mode" order: 4
->     checkout "task/rename-libgphsm-dual-mode"
->     commit id: "13749e3 (libgphsm & p11 mode)"
->     commit id: "d25adea (libgphsm docs)"
->     checkout main
->     merge "feature/dual-mode-auth" id: "7f516bd (Firmware main)"
->     merge "feature/gphsm-dual-mode" id: "14ea65f (CLI main)"
->     merge "task/rename-libgphsm-dual-mode" id: "d25adea (libgphsm main)"
->     merge "task/dual-mode-workspace-alignment" id: "2848d50 (Root main)"
->     commit id: "Phase 6 Complete"
-> ```
+
+gitGraph
+    commit id: "Workspace Align"
+    branch "task/dual-mode-workspace-alignment" order: 1
+    checkout "task/dual-mode-workspace-alignment"
+    commit id: "0907c44 (Root test harness)"
+    commit id: "2848d50 (Root docs)"
+    checkout main
+    branch "feature/dual-mode-auth" order: 2
+    checkout "feature/dual-mode-auth"
+    commit id: "f30484f (Firmware keystore)"
+    commit id: "7f516bd (Firmware docs)"
+    checkout main
+    branch "feature/gphsm-dual-mode" order: 3
+    checkout "feature/gphsm-dual-mode"
+    commit id: "14ea65f (CLI gphsm & pwquality)"
+    checkout main
+    branch "task/rename-libgphsm-dual-mode" order: 4
+    checkout "task/rename-libgphsm-dual-mode"
+    commit id: "13749e3 (libgphsm & p11 mode)"
+    commit id: "d25adea (libgphsm docs)"
+    checkout main
+    merge "feature/dual-mode-auth" id: "7f516bd (Firmware main)"
+    merge "feature/gphsm-dual-mode" id: "14ea65f (CLI main)"
+    merge "task/rename-libgphsm-dual-mode" id: "d25adea (libgphsm main)"
+    merge "task/dual-mode-workspace-alignment" id: "2848d50 (Root main)"
+    commit id: "Phase 6 Complete"
+```
 
 ---
 
@@ -1115,7 +1175,7 @@ Connected hardware dongles detected and verified via `hsmutil devices`:
   - **Architecture Decision Record**: [[Architecture/Decisions/ADR-0006 - AT-Protocol DFU Chunk Streaming and Deferred MCUboot Swap|ADR-0006: AT-Protocol DFU Chunk Streaming & Deferred MCUboot Swap Architecture]]
   - **Feature Branch Commits (`feature/at-dfu-support`)**:
     - Firmware: [`1d76b0d`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/nrf52840-hsm-firmware) (HEAD of `feature/at-dfu-support`, includes `7aa1d2b`, `0e7361b`, `1d76b0d`)
-    - CLI: [`7613d43`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/nrf52840-hsm-cli) — *feat(dfu): add AT-protocol DFU support (DFUInfo, DFUChunk, DFUApply)*
+    - CLI: [`7613d43`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm/hsm-cli) — *feat(dfu): add AT-protocol DFU support (DFUInfo, DFUChunk, DFUApply)*
     - Root: [`2a2a9ce`](file:///Users/gpfister/Development/Projects/gpfister/nrf52840-hsm) — *feat(scripts): add AT DFU simulation and end-to-end integration tests*
   - **Verification Status**: 100% passing across firmware build, CLI unit tests (`go test ./...`), and root end-to-end integration test harness (`make integration-test`).
 
@@ -1137,6 +1197,7 @@ Connected hardware dongles detected and verified via `hsmutil devices`:
 
 - [[00 - Index|Vault Index]]
 - [[Changelog|Workspace Release Changelog]]
+- [[features/fix-tty-hsm-naming-and-devices-output|Feature Specification: Linux /dev/tty.hsm* Naming, Duplicate gphsm devices Fix, and Prod/Debug Output]]
 - [[features/fix-tty-hsm-permissions-raw-serial|Feature Specification: Fix /dev/tty.hsm* Permissions & Raw-Device / TTY Compatibility]]
 - [[features/subrepo-rename-hsm-pkcs11|Sub-Repository Renaming to hsm-pkcs11 Feature Specification]]
 - [[Specification/Sub-Repository Renaming to hsm-pkcs11|Sub-Repository Renaming to hsm-pkcs11 Specification]]
